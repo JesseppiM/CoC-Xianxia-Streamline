@@ -46,116 +46,500 @@ import classes.Scenes.Dungeons.EbonLabyrinth.Draculina;
 import classes.Stats.Buff;
 import classes.Scenes.Places.RuinedTownRebuilt;
 
+import coc.view.ButtonData; // MOD: cheat menu revamp
 import coc.view.ButtonDataList;
+import classes.Mods.ModTextInput; // MOD: cheat menu revamp
 
 use namespace CoC;
 
 public class TestMenu extends BaseContent
 	{
-	public function SoulforceCheats():void{
+	// ===== MOD: Cheat menu revamp (start) =====
+	// Everything between "Cheat menu revamp (start)" and "(end)" was rewritten by the cheat-menu mod.
+	// The old 59-button front page is replaced by headed sections. Every old button lives in one of them;
+	// see CoC project\build\CHEAT_MENU_CHANGES.md for the full old -> new list.
+	// The cheat functions themselves are unchanged; most of them end with doNext(SoulforceCheats),
+	// which now brings you back to the section you were in instead of the front page.
+
+	/** Section the player is currently browsing (null = front page). */
+	private static var cheatSection:Function = null;
+	/** Last text typed into the item search box. */
+	private static var cheatLastSearch:String = "";
+	private static const CHEAT_RED:String = "<font color=\"#b00000\">";
+
+	/**
+	 * MOD: EDIT THIS LIST to change the Favorites page.
+	 * Each entry is [button label, function to run, one-line explanation]. Up to 14 entries fit on one page.
+	 */
+	private function cheatFavoritesList():Array {
+		return [
+			["Refill SF", refillSoulforce, "Fill your Soulforce to its maximum."],
+			["+10,000 Gems", cheatFavGems, "Add 10,000 gems."],
+			["+1 Level", cheatFavLevel, "Gain 1 level, with its stat and perk points."],
+			["+5 Perk Pts", cheatFavPerkPoints, "Add 5 perk points."],
+			["+10,000 EXP", cheatFavXP, "Add 10,000 experience points."],
+			["Identify All", identifyAll, "Identify every unidentified weapon you are carrying or wielding."],
+			["Uncurse All", uncurseAll, "Remove curses from every cursed weapon you are carrying or wielding."],
+			["Insta-house", instaHouse, "Instantly build your camp cabin, with a bed."],
+			["Set Amount...", cheatSetAmountsMenu, "Type an exact number for gems, EXP, level, perk points or any of the 8 main stats."]
+		];
+	}
+
+	public function SoulforceCheats():void {
+		if (cheatSection != null) {
+			cheatSection();
+			return;
+		}
+		cheatFrontPage();
+	}
+
+	private function cheatFrontPage():void {
+		cheatSection = null;
+		ModTextInput.hide();
 		clearOutput();
-		outputText("Collection of different cheats that can be used by the players.");
-		outputText("\n\nAscension points: " + player.ascensionPerkPoints + "");
-		outputText("\n\nCorruption: " + player.cor + "");
-		outputText("\n\nSoul drain perk v1: " + player.perkv1(PerkLib.SoulDrain) + "");
-		outputText("\n\nAnthill Expansion: " + flags[kFLAGS.ANTHILL_EXPANSION] + "");
+		outputText("<b>Cheat Menu</b>\n\nPick a section. Hover over any button to see what it does.");
+		outputText("\nButtons marked <b>(!)</b> are risky. They ask you to confirm before they run.");
+		outputText("\n\nAscension points: " + player.ascensionPerkPoints);
+		outputText("\nCorruption: " + player.cor);
+		outputText("\nSoul drain perk v1: " + player.perkv1(PerkLib.SoulDrain));
+		outputText("\nAnthill Expansion: " + flags[kFLAGS.ANTHILL_EXPANSION]);
+		menu();
+		addButton(0, "Edit Character", cheatOpen, cheatEditCharacter).hint("Stats, levels, perk points, gems, EXP, body and transformation cheats. Includes typing an exact amount.");
+		addButton(1, "Spawn Items", cheatOpen, cheatSpawnItems).hint("Search for any item by name, or browse equipment, other items and materials.");
+		addButton(2, "Favorites", cheatOpen, cheatFavorites).hint("One-click shortcuts to the most used cheats.");
+		addButton(3, "Perks & Jobs", cheatOpen, cheatPerksJobs).hint("Perk bundles, hidden/prestige jobs, hex spells and perk removal.");
+		addButton(4, "Camp & NPCs", cheatOpen, cheatCampNPCs).hint("Instant cabin, recruiting or levelling camp followers, and NPC story helpers.");
+		addButton(5, "Fights&Places", cheatOpen, cheatFightsPlaces).hint("Start a test fight with an enemy, or visit the rebuilt mouse town.");
+		addButton(6, "Toggles", cheatOpen, cheatToggles).hint("On/off cheats, each showing whether it is currently ON or OFF.");
+		addButton(7, "(!) Fixes", cheatOpen, cheatFixes).hint("Old one-off bug fixes for broken saves. Most are outdated. Only use one if you know your save has that bug.");
+		addButton(8, "(!) Testing", cheatOpen, cheatTesting).hint("The developers' test buttons. Use only if you are sure: outdated tests may break something.");
+		addButton(9, "Old Debug Menu", SceneLib.debugMenu.accessDebugMenu).hint("The game's older debug menu. Who knows what it hides?");
+		addButton(14, "Back", cheatLeave);
+	}
+
+	private function cheatOpen(section:Function):void {
+		cheatSection = section;
+		section();
+	}
+
+	private function cheatLeave():void {
+		cheatSection = null;
+		ModTextInput.hide();
+		playerMenu();
+	}
+
+	private function cheatOnOff(on:Boolean):String {
+		return on ? "ON" : "OFF";
+	}
+
+	/** Adds a risky button: "(!)" in front of the label, and a Yes/No confirm page before it runs. */
+	private function cheatAddRisky(bd:ButtonDataList, label:String, action:Function, hint:String, warning:String):ButtonData {
+		return bd.add("(!)" + label, curry(cheatConfirm, label, warning, action), hint + "\n\n<b>Risky:</b> " + warning);
+	}
+
+	private function cheatConfirm(label:String, warning:String, action:Function):void {
+		clearOutput();
+		outputText("<b>" + label + "</b>\n\n");
+		outputText(CHEAT_RED + "<b>Warning:</b> " + warning + "</font>");
+		outputText("\n\nIf you are not sure, save your game to a spare slot first.\n\nRun it?");
+		menu();
+		addButton(0, "Yes, run it", function ():void {
+			clearOutput();
+			action();
+		});
+		addButton(1, "No", SoulforceCheats);
+	}
+
+	// ---------- Section: Edit Character ----------
+	private function cheatEditCharacter():void {
+		clearOutput();
+		outputText("<b>Edit Character</b>\n\nChange your stats, level, points, body and race.");
+		outputText("\n\nLevel " + player.level + ", Gems " + player.gems + ", EXP " + player.XP + ", Perk points " + player.perkPoints + ".");
 		var bd:ButtonDataList = new ButtonDataList();
-		bd.add("StatsAdj/Ascen", StatsAscensionMenu, "For more precisely adjusting each of the 8 main stats and Ascension related stuff.");
-		bd.add("P/G/XP", PerksGemsEXP, "Adding/Removing perk points and adding gems/exp.");
-		bd.add("LvL/DLvL", LevelDeLevel, "Adding/Substracting levels.");
-		bd.add("Quick Flags", modFlagsMenu, "Menu to edit some some flags quickly for debugging");
-		bd.add("Equip", EquipmentMenu, "For creating various equipment items for tests.");
-		bd.add("NonEquip", NonEquipmentMenu, "For creating various non-equipment items for tests.");
-		bd.add("Materials", MaterialMenu, "For creating various materials for tests.");
-		bd.add("Enemies", enemiesMenu, "For spawning various enemies to test fight them.");
-		bd.add("Camp NPC's", FasterOrInstantCampNPCRecruitment, "Menu to speed up recruitment of camp npc's due to testing needs.");
-		bd.add("Body State", BodyStateMenu, "For more precisely adjusting a few other body values or parts than Stats Adj option.");
-		bd.add("MetamorphFull", AllMetamorphOptionsUnlock, "Unlock all Metamorph options.").disableIf(!player.hasPerk(PerkLib.Metamorph));
-		bd.add("BodyPartEditor", curry(SceneLib.debugMenu.bodyPartEditorRoot, SoulforceCheats), "");
-		bd.add("Insta-house", instaHouse, "Instant-house + bed. No Mutant here.");
-		bd.add("Learn Hexes", learnHexes, "Learn Prestige Job - Warlock and different hex spells");
-		bd.add("WendigoTrigger", wendigoTrigger, "Trigger Wendigo transformation.");
-		bd.add("ChimeraBodyUlt", ChimeraBodyUltimateStage, "Ultimate Stage of Chimera Body for tests and lulz. Now with on/off switch for more lulz.");
-		bd.add("All4HiddenPrestige", hiddenPJ, "A11 th4t H1dd3n Prestige is Y0urs to T4ke!!!");
-		bd.add("PerkGalore1", PerkGalore1, "");
-		bd.add("PerkGalore2", PerkGalore2, "");
-		bd.add("UnPerkGal2Part", unPerkGalore2Part, "");
-		bd.add("RemoveRP", cheatRemoveRP, "Remove Racial Paragon perk");
-		bd.add("Fix Shards", cheatFixShards, "Check the player's quests and give the deserved shards.");
-		bd.add("Add Shard", cheatAddShard, "Add 1 radiant shard");
-		bd.add("Remove Shard", cheatRemoveShard, "Remove 1 radiant shard");
-		bd.add("Refill SF", refillSoulforce, "Refill your Soulforce.");
-		bd.add("EvaMutateReq", mutateReqNope, "Turns on/off mutation requirements");
-		bd.add("IdentifyAll", identifyAll, "Identify all items");
-		bd.add("UncurseAll", uncurseAll, "Uncurse all items");
-		bd.add("Gren Mag perks", FaeDragTest1, "Add gren magic boosting perks.").disableIf(player.hasPerk(PerkLib.ArcaneVenom));
-		bd.add("FaeDragBParts", FaeDragTest2, "Add missing fairy dragon bodyparts.");
-		bd.add("Handmaiden stripes", FaeDragTest3, "Add chitin and stripes to handmaiden.").disableIf(!player.hasPerk(PerkLib.TransformationImmunityBeeHandmaiden));
-		bd.add("FixFJiasngshi", fixFormerJiangshi, "Removig leftover effects of cursed tag after curginh Jiangshi state.");
-		//bd.add("DinCheatShop", curry(SceneLib.dinahScene.openShop, true), "Open Dinah shop with everything unlocked. Normally, you have to defeat a boss to unlock its TF; and all 'Roulette' items appear randomly.")
-		bd.add("DebugMenu", SceneLib.debugMenu.accessDebugMenu, "The older debug menu. Who knows what it hides?");
-		bd.add("Bugfixes", cheatBugfixes, "Buttons or fixing some rare old bugs that can't be fixd with save-updater.");
-		bd.add("Testing", cheatTesting, "Buttons for testing some new stuff. May break your game if something is outdated.");
-		bd.add("Bags expansion", SceneLib.garden.justForTestBuildsAdjustingBagsCapacityCuzINotWannaWasteSaveUpdateForThat, "Expand the bags. (If you not own any of them will not have any effect)");
-		bd.add("Bags expansion 2", SceneLib.garden.justForTestBuildsAdjustingBagsCapacityCuzINotWannaWasteSaveUpdateForThat2, "Expand the bags 2nd time. (If you not own lowest tier potion bag will not have any effect)");
-		bd.add("Amily Re:Fit", AddJabbyShit1, "Amily Re:Fit.").disableIf(player.hasPerk(PerkLib.Soulless));
-		bd.add("X-Uni 2", MightyOrNot, "Adding status effect needed for gifts and yuri scene unlock in demon lair.");
-		bd.add("RuinedTown", SceneLib.ruinedTown.enterVillage, "Test the Mousetown");
-		bd.add("LichTest", MightyOrNot2, "Lich Testing");
-		bd.add("Re:Pearl", MightyOrNot3, "Restore chance to find Pearl after regaining soul").disableIf(flags[kFLAGS.SKY_POISON_PEARL] > 0);
-		bd.add("Chi-a-Chi-Fix", MightyOrNot4).disableIf((flags[kFLAGS.CHI_CHI_SAM_TRAINING] < 3 || flags[kFLAGS.CHI_CHI_SAM_TRAINING] == 3));
-		bd.add("Test5", MightyOrNot5, "Testing NaN");
-		bd.add("Test6", MightyOrNot6, "It's Tengliu not Teiling.");
-		bd.add("Test7", MightyOrNot7, "Combat Slaves Operational.");
-		bd.add("Test8", NotAnAizen, "If you really not wanna go to Ignam again for this testing use this.").disableIf(player.hasStatusEffect(StatusEffects.ChainOfFate));
-		bd.add("Test9", NotHollowed, "Cheatish curing Demi-hollow state.");
-		bd.add("Test10", NotHollowed2, "Cheatish curing Exanimation II or IV due to bug with evangeline curing those stages.");
-		bd.add("Test11", ConvertYourMaskFragments, "Convert Your Mask Fragments. One at the time!");
-		bd.add("Test12", MightyOrNot8, "Fixing ascension bug for Exanimation II.");
-		bd.add("Test13", MightyOrNot9, "Testing Hollow evolutions faster.");
-		bd.add("Test14", MightyOrNot11, "Missing Spiritual Hunger for Vacant and higher hollows.");
-		bd.add("Test15", MightyOrNot10, "Testing Bad End after effects.");
-		bd.add("Test16", MightyOrNot12, "Fixing Skeleton Giants counter.");
-		bd.add("Test17", MightyOrNot13, "Testing Banshee TF");
-		bd.add("HCF", MightyOrNot14, "Correcting Hollow PC souleater kill counts.");
-		bd.add("Test18", MightyOrNot15, "Adjusting Spooder Triplets Eggs incubation timer.");
-		bd.add("Test19", MightyOrNot9a, "Fixing tier 4 to tier 5 hollow evolution.");
-		submenu(bd, playerMenu, 0, false);
+		bd.add("Set Amount...", cheatSetAmountsMenu, "Type an exact number for gems, EXP, level, perk points or any of the 8 main stats.");
+		bd.add("Stats/Ascension", StatsAscensionMenu, "Raise or lower each of the main stats in steps, tone/thickness/femininity, and ascension (NG+) options.");
+		bd.add("Points/Gems/XP", PerksGemsEXP, "Add or remove perk points, and add gems or EXP in fixed steps.");
+		bd.add("Levels", LevelDeLevel, "Add or remove levels in steps of 1/10/20/50/100.");
+		bd.add("Body State", BodyStateMenu, "Adjust height, hair length, cup size, cock length, and add/remove genitals.");
+		bd.add("Body Parts", curry(SceneLib.debugMenu.bodyPartEditorRoot, SoulforceCheats), "Body part editor: change any individual body part directly.");
+		bd.add("Refill SF", refillSoulforce, "Fill your Soulforce to its maximum.");
+		bd.add("Metamorph All", AllMetamorphOptionsUnlock, "Unlock every Metamorph option. Needs the Metamorph perk.").disableIf(!player.hasPerk(PerkLib.Metamorph));
+		bd.add("Faerie Dragon", FaeDragTest2, "Give yourself the faerie dragon tail, arms and legs.");
+		bd.add("Bee Stripes", FaeDragTest3, "Add chitin and bee stripes to a Bee Handmaiden. Needs the Bee Handmaiden transformation immunity.").disableIf(!player.hasPerk(PerkLib.TransformationImmunityBeeHandmaiden));
+		cheatAddRisky(bd, "Wendigo TF", wendigoTrigger, "Turn into a Wendigo right now.", "This is a full transformation into a Wendigo that starts a story scene.");
+		cheatAddRisky(bd, "Lich TF", MightyOrNot2, "Turn into a Lich: changes skin, face, eyes, arms, legs and hair, adds the undead lich perks, and raises corruption to 100.", "Big transformation; adds permanent undead perks and sets corruption to 100.");
+		cheatAddRisky(bd, "Banshee TF", MightyOrNot13, "Turn into a Banshee: changes hair, arms, legs, aura, eyes, ears, face and skin, and adds the ghost/undead perks.", "Big transformation; adds permanent ghost/undead perks.");
+		bd.add("TF Counter", modFlagsMenu, "Edit the 'times transformed' counter (used by some scenes and achievements).");
+		submenu(bd, cheatFrontPage, 0, false);
+	}
+
+	// ---------- Typed amounts ----------
+	/** what: Gems, XP, Level, PerkPoints, Str, Tou, Spe, Int, Wis, Lib, Sen, Cor */
+	private function cheatAmountName(what:String):String {
+		switch (what) {
+			case "Gems": return "gems";
+			case "XP": return "EXP";
+			case "Level": return "level";
+			case "PerkPoints": return "perk points";
+			case "Str": return "Strength";
+			case "Tou": return "Toughness";
+			case "Spe": return "Speed";
+			case "Int": return "Intelligence";
+			case "Wis": return "Wisdom";
+			case "Lib": return "Libido";
+			case "Sen": return "Sensitivity";
+			case "Cor": return "Corruption";
+		}
+		return what;
+	}
+
+	private function cheatCurrentAmount(what:String):Number {
+		switch (what) {
+			case "Gems": return player.gems;
+			case "XP": return player.XP;
+			case "Level": return player.level;
+			case "PerkPoints": return player.perkPoints;
+			case "Str": return player.strStat.core.value;
+			case "Tou": return player.touStat.core.value;
+			case "Spe": return player.speStat.core.value;
+			case "Int": return player.intStat.core.value;
+			case "Wis": return player.wisStat.core.value;
+			case "Lib": return player.libStat.core.value;
+			case "Sen": return Math.round(player.sens);
+			case "Cor": return Math.round(player.cor);
+		}
+		return 0;
+	}
+
+	/** [lowest, highest] value the typed amount may have. */
+	private function cheatAmountLimits(what:String):Array {
+		switch (what) {
+			case "Gems": return [0, 999999999];
+			case "XP": return [0, 999999999];
+			case "Level": return [1, CoC.instance.levelCap];
+			case "PerkPoints": return [0, 99999];
+			case "Sen": return [0, 1000];
+			case "Cor": return [0, 100];
+		}
+		return [1, 100000]; // core stats; the game may cap them lower by itself
+	}
+
+	private function cheatSetAmountsMenu():void {
+		ModTextInput.hide();
+		clearOutput();
+		outputText("<b>Set an exact amount</b>\n\nPick what to change, then type the new number.\n");
+		var whats:Array = ["Gems", "XP", "Level", "PerkPoints", "Str", "Tou", "Spe", "Int", "Wis", "Lib", "Sen", "Cor"];
+		for each (var w:String in whats) outputText("\n" + cheatAmountName(w) + ": " + cheatCurrentAmount(w));
+		outputText("\n\n<i>(For the 8 stats this sets the base (core) value; bonuses from race, perks and items come on top.)</i>");
+		menu();
+		addButton(0, "Gems", cheatAskAmount, "Gems").hint("Type an exact number of gems.");
+		addButton(1, "EXP", cheatAskAmount, "XP").hint("Type an exact amount of EXP.");
+		addButton(2, "Level", cheatAskAmount, "Level").hint("Type the level you want. Going up gives the normal stat and perk points; going down keeps them.");
+		addButton(3, "Perk Points", cheatAskAmount, "PerkPoints").hint("Type an exact number of perk points.");
+		addButton(5, "Strength", cheatAskAmount, "Str").hint("Type your base Strength.");
+		addButton(6, "Toughness", cheatAskAmount, "Tou").hint("Type your base Toughness.");
+		addButton(7, "Speed", cheatAskAmount, "Spe").hint("Type your base Speed.");
+		addButton(8, "Intelligence", cheatAskAmount, "Int").hint("Type your base Intelligence.");
+		addButton(9, "Wisdom", cheatAskAmount, "Wis").hint("Type your base Wisdom.");
+		addButton(10, "Libido", cheatAskAmount, "Lib").hint("Type your base Libido.");
+		addButton(11, "Sensitivity", cheatAskAmount, "Sen").hint("Type your Sensitivity.");
+		addButton(12, "Corruption", cheatAskAmount, "Cor").hint("Type your Corruption (0 to 100).");
+		addButton(14, "Back", SoulforceCheats);
+	}
+
+	private function cheatAskAmount(what:String):void {
+		var lim:Array = cheatAmountLimits(what);
+		ModTextInput.show("<b>Set " + cheatAmountName(what) + "</b>\n\nCurrent: " + cheatCurrentAmount(what)
+				+ "\nAllowed: " + lim[0] + " to " + lim[1] + ".",
+				curry(cheatApplyAmount, what), cheatSetAmountsMenu, String(cheatCurrentAmount(what)), 12);
+	}
+
+	private function cheatApplyAmount(what:String, typed:String):void {
+		clearOutput();
+		var n:Number = ModTextInput.parseWholeNumber(typed);
+		if (isNaN(n)) {
+			outputText("\"" + typed + "\" is not a whole number, so nothing was changed.\n\nPlease type digits only, for example 5000.");
+			doNext(curry(cheatAskAmount, what));
+			return;
+		}
+		var lim:Array = cheatAmountLimits(what);
+		var note:String = "";
+		if (n < lim[0]) {
+			n = lim[0];
+			note = " (that was below the minimum, so it was raised to " + n + ")";
+		}
+		if (n > lim[1]) {
+			n = lim[1];
+			note = " (that was above the maximum, so it was lowered to " + n + ")";
+		}
+		switch (what) {
+			case "Gems": player.gems = n; break;
+			case "XP": player.XP = n; break;
+			case "PerkPoints": player.perkPoints = n; break;
+			case "Level":
+				if (n > player.level) CoC.instance.playerInfo.levelUpMultipleTimes(n - player.level);
+				else player.level = n;
+				break;
+			case "Str": player.strStat.core.value = n; break;
+			case "Tou": player.touStat.core.value = n; break;
+			case "Spe": player.speStat.core.value = n; break;
+			case "Int": player.intStat.core.value = n; break;
+			case "Wis": player.wisStat.core.value = n; break;
+			case "Lib": player.libStat.core.value = n; break;
+			case "Sen": dynStats("sen", n - player.sens); break;
+			case "Cor": dynStats("cor", n - player.cor); break;
+		}
+		statScreenRefresh();
+		outputText("<b>" + cheatAmountName(what) + "</b> set to " + n + note + ".");
+		outputText("\nIt is now " + cheatCurrentAmount(what) + ".");
+		doNext(cheatSetAmountsMenu);
+	}
+
+	// ---------- Section: Spawn Items ----------
+	private function cheatSpawnItems():void {
+		ModTextInput.hide();
+		clearOutput();
+		outputText("<b>Spawn Items</b>\n\nSearch any item by name, or browse the lists.");
+		var bd:ButtonDataList = new ButtonDataList();
+		bd.add("Search Item...", cheatItemSearch, "Type part of an item's name and pick it from the matches.");
+		bd.add("Equipment", EquipmentMenu, "Spawn weapons, armor, shields, jewelry and other equipment.");
+		bd.add("Other Items", NonEquipmentMenu, "Spawn consumables, transformation items, books and other non-equipment items.");
+		bd.add("Materials", MaterialMenu, "Spawn crafting and building materials (ores, wood, scales, cores...).");
+		bd.add("Identify All", identifyAll, "Identify every unidentified weapon you are carrying or wielding.");
+		bd.add("Uncurse All", uncurseAll, "Remove curses from every cursed weapon you are carrying or wielding.");
+		bd.add("Bags Expand 1", SceneLib.garden.justForTestBuildsAdjustingBagsCapacityCuzINotWannaWasteSaveUpdateForThat, "Expand the capacity of the bags you own. (No effect if you don't own any.)");
+		bd.add("Bags Expand 2", SceneLib.garden.justForTestBuildsAdjustingBagsCapacityCuzINotWannaWasteSaveUpdateForThat2, "Expand the bags a 2nd time. (No effect unless you own the lowest-tier potion bag.)");
+		bd.add("Mask Fragment", ConvertYourMaskFragments, "Convert one mask fragment (useable) into its consumable form. One at a time.");
+		bd.add("Add Shard", cheatAddShard, "Add 1 Radiant shard.");
+		bd.add("Remove Shard", cheatRemoveShard, "Remove 1 Radiant shard.");
+		submenu(bd, cheatFrontPage, 0, false);
+	}
+
+	private function cheatItemSearch():void {
+		ModTextInput.show("<b>Search for an item</b>\n\nType part of the item's name, for example <i>sword</i>, <i>potion</i> or <i>scale</i>. Short item codes work too.",
+				cheatItemSearchResults, SoulforceCheats, cheatLastSearch, 30);
+	}
+
+	private function cheatItemSearchResults(query:String):void {
+		var q:String = (query == null ? "" : query).replace(/^\s+|\s+$/g, "").toLowerCase();
+		cheatLastSearch = q;
+		clearOutput();
+		if (q.length < 2) {
+			outputText("Please type at least 2 letters to search.");
+			doNext(cheatItemSearch);
+			return;
+		}
+		var found:Array = [];
+		for each (var it:ItemType in ItemType.getItemLibrary()) {
+			try {
+				if (it == null || it.isNothing) continue;
+				var hay:String = (it.id + " " + it.shortName + " " + it.longName).toLowerCase();
+				if (hay.indexOf(q) >= 0) found.push(it);
+			} catch (e:Error) {
+				// skip items whose name can't be read outside of normal play
+			}
+		}
+		found.sort(function (a:ItemType, b:ItemType):int {
+			var an:String = a.longName.toLowerCase(), bn:String = b.longName.toLowerCase();
+			return an < bn ? -1 : (an > bn ? 1 : 0);
+		});
+		var total:int = found.length;
+		if (found.length > 300) found.length = 300;
+		if (total == 0) {
+			outputText("No items match \"" + q + "\". Try a shorter or different word.");
+			menu();
+			addButton(0, "Search Again", cheatItemSearch);
+			addButton(14, "Back", SoulforceCheats);
+			return;
+		}
+		outputText("<b>" + total + "</b> item(s) match \"" + q + "\"" + (total > 300 ? " (showing the first 300)" : "") + ".\nHover over a button for the full name, click to receive the item.");
+		var bd:ButtonDataList = new ButtonDataList();
+		for each (var item:ItemType in found) {
+			bd.add(item.shortName, curry(cheatTakeItem, item, q), item.longName);
+		}
+		submenu(bd, SoulforceCheats, 0, false, [["New Search", cheatItemSearch, "Search for something else."]]);
+	}
+
+	private function cheatTakeItem(item:ItemType, q:String):void {
+		clearOutput();
+		outputText("<b>(Spawned " + item.longName + ")</b>\n\n");
+		inventory.takeItem(item, curry(cheatItemSearchResults, q));
+	}
+
+	// ---------- Section: Favorites ----------
+	private function cheatFavorites():void {
+		clearOutput();
+		outputText("<b>Favorites</b>\n\nOne-click shortcuts. (Tell Claude which cheats you want here and the list can be changed.)");
+		var bd:ButtonDataList = new ButtonDataList();
+		for each (var fav:Array in cheatFavoritesList()) bd.add(fav[0], fav[1], fav[2]);
+		submenu(bd, cheatFrontPage, 0, false);
+	}
+
+	private function cheatFavGems():void {
+		clearOutput();
+		player.gems += 10000;
+		outputText("<b>+10,000 gems.</b> You now have " + player.gems + " gems.");
+		statScreenRefresh();
+		doNext(SoulforceCheats);
+	}
+
+	private function cheatFavLevel():void {
+		clearOutput();
+		if (player.level < CoC.instance.levelCap) {
+			CoC.instance.playerInfo.levelUpMultipleTimes(1);
+			outputText("<b>+1 level.</b> You are now level " + player.level + ".");
+		}
+		else outputText("You are already at the level cap (" + CoC.instance.levelCap + ").");
+		statScreenRefresh();
+		doNext(SoulforceCheats);
+	}
+
+	private function cheatFavPerkPoints():void {
+		clearOutput();
+		player.perkPoints += 5;
+		outputText("<b>+5 perk points.</b> You now have " + player.perkPoints + ".");
+		statScreenRefresh();
+		doNext(SoulforceCheats);
+	}
+
+	private function cheatFavXP():void {
+		clearOutput();
+		player.XP += 10000;
+		outputText("<b>+10,000 EXP.</b> You now have " + player.XP + " EXP.");
+		statScreenRefresh();
+		doNext(SoulforceCheats);
+	}
+
+	// ---------- Section: Perks & Jobs ----------
+	private function cheatPerksJobs():void {
+		clearOutput();
+		outputText("<b>Perks &amp; Jobs</b>\n\nPerk bundles, jobs and spells.");
+		var bd:ButtonDataList = new ButtonDataList();
+		bd.add("Perk Pack 1", PerkGalore1, "Gives a big bundle of perks you don't have yet: kitsune, Fera's Boon, Marae's Gift, fertility/virility, Thick Skin, and many joke 'deity' perks.");
+		bd.add("Perk Pack 2", PerkGalore2, "Gives a second bundle: piercing perks, womb/egg perks, venom, resistances, Demon Slayer, Misdirection, Enlightened, and every History perk.");
+		cheatAddRisky(bd, "Undo Pack 2", unPerkGalore2Part, "Removes the Seer and Soul Archer prestige jobs.", "Removes perks (Prestige Job: Seer and Soul Archer).");
+		bd.add("Hidden Jobs", hiddenPJ, "Gives every prestige and hidden job perk (Arcane Archer, Bard, Berserker, Necromancer, Warlock, Asura, Blood Demon, Sword Immortal and more).");
+		bd.add("Learn Hexes", learnHexes, "Gives the Sorcerer and Warlock jobs, hex perks, and the hex spells (Consuming Darkness, Curse of Desire, Curse of Weeping, Life Siphon, Lifetap).");
+		bd.add("Green Magic", FaeDragTest1, "Gives the green magic perks: Green Magic, Verdant Leech and Arcane Venom.").disableIf(player.hasPerk(PerkLib.ArcaneVenom));
+		cheatAddRisky(bd, "Remove RP", cheatRemoveRP, "Removes the Racial Paragon perk and refunds 1 perk point. Returns you to camp.", "Removes the Racial Paragon perk.");
+		submenu(bd, cheatFrontPage, 0, false);
+	}
+
+	// ---------- Section: Camp & NPCs ----------
+	private function cheatCampNPCs():void {
+		clearOutput();
+		outputText("<b>Camp &amp; NPCs</b>\n\nCamp building and follower/story helpers.");
+		outputText("\n\n" + CHEAT_RED + "Buttons marked (!) change story progress flags.</font>");
+		var bd:ButtonDataList = new ButtonDataList();
+		bd.add("Camp NPCs", FasterOrInstantCampNPCRecruitment, "Instantly recruit, level up or level down Ember, Isabella, Kiha, Etna and Kindra.");
+		bd.add("Insta-house", instaHouse, "Instantly build your camp cabin, with a bed.");
+		cheatAddRisky(bd, "Amily Re:Fit", AddJabbyShit1, "Makes Amily your follower again and resets her corruption-flipout and warning flags; also resets the rebuilt mouse town state.", "Changes Amily's story flags and the mouse town rebuild state.").disableIf(player.hasPerk(PerkLib.Soulless));
+		cheatAddRisky(bd, "Xuviel Unlock", MightyOrNot, "If you have met Xuviel, adds the second Xuviel marker needed for gifts and the yuri scene in the demon lair.", "Adds a story status effect.");
+		cheatAddRisky(bd, "Slave Lv Fix", MightyOrNot7, "For Stella, Sythril and Elise (only if they are followers): sets their level-up stage to 1 and their defeat counter to 0.", "Resets those followers' level progress.");
+		cheatAddRisky(bd, "Chi Chi Fix", MightyOrNot4, "Sets Chi Chi's training progress back to stage 3. Only clickable when her training is past stage 3.", "Changes Chi Chi's training progress flag.").disableIf((flags[kFLAGS.CHI_CHI_SAM_TRAINING] < 3 || flags[kFLAGS.CHI_CHI_SAM_TRAINING] == 3));
+		cheatAddRisky(bd, "Pearl Reset", MightyOrNot3, "Resets the Sky Poison Pearl flag to 0 so it can be found again after regaining your soul. (Unclear: the original code only enables this when that flag is already 0, so it may do nothing.)", "Changes the Sky Poison Pearl story flag.").disableIf(flags[kFLAGS.SKY_POISON_PEARL] > 0);
+		submenu(bd, cheatFrontPage, 0, false);
+	}
+
+	// ---------- Section: Fights & Places ----------
+	private function cheatFightsPlaces():void {
+		clearOutput();
+		outputText("<b>Fights &amp; Places</b>\n\nStart a test fight or visit a place.");
+		var bd:ButtonDataList = new ButtonDataList();
+		bd.add("Fight Enemies", enemiesMenu, "Pick an enemy or boss to test-fight (Lethice, Marae, Zetaz, Draculina and many more), plus Evangeline/Aurora level tools.");
+		bd.add("Mouse Town", SceneLib.ruinedTown.enterVillage, "Visit the ruined (rebuilt) mouse town.");
+		submenu(bd, cheatFrontPage, 0, false);
+	}
+
+	// ---------- Section: Toggles ----------
+	private function cheatToggles():void {
+		clearOutput();
+		var mutReqs:Boolean = !flags[kFLAGS.EVA_MUTATIONS_BYPASS];
+		var chimera:Boolean = player.hasPerk(PerkLib.ChimericalBodyUltimateStage);
+		var antyDex:Boolean = player.hasPerk(PerkLib.AntyDexterity);
+		var dantian:Boolean = player.hasPerk(PerkLib.DantianPhylactery);
+		outputText("<b>Toggles</b>\n\nClick a button to switch it. Current settings:\n");
+		outputText("\nMutation requirements: <b>" + cheatOnOff(mutReqs) + "</b>" + (mutReqs ? " (normal rules)" : " (mutations can be taken without meeting requirements)"));
+		outputText("\nChimerical Body: Ultimate Stage perk: <b>" + cheatOnOff(chimera) + "</b>");
+		outputText("\nAnty-Dexterity perk: <b>" + cheatOnOff(antyDex) + "</b>");
+		outputText("\nDantian Phylactery perk: <b>" + cheatOnOff(dantian) + "</b>");
+		var bd:ButtonDataList = new ButtonDataList();
+		bd.add("Mut.Reqs: " + cheatOnOff(mutReqs), mutateReqNope, "Turns mutation requirements on or off. OFF lets you take mutations without meeting their requirements.");
+		bd.add("Chimera U: " + cheatOnOff(chimera), ChimeraBodyUltimateStage, "Gives or removes the Chimerical Body: Ultimate Stage perk.");
+		bd.add("Anty-Dex: " + cheatOnOff(antyDex), anTrigger, "Gives or removes the Anty-Dexterity perk.");
+		bd.add("Dantian Ph: " + cheatOnOff(dantian), dantianPhylacteryTest, "Gives or removes the Dantian Phylactery perk.");
+		submenu(bd, cheatFrontPage, 0, false);
+	}
+
+	// ---------- Section: Fixes ----------
+	private function cheatFixes():void {
+		clearOutput();
+		outputText("<b>Fixes for old bugs</b>\n\n");
+		outputText(CHEAT_RED + "<b>Warning:</b> these are old one-off repairs for specific broken saves, and most are probably outdated. They change perks, status effects or story flags, and may damage a save that does not have the bug. Save to a spare slot first.</font>");
+		var bd:ButtonDataList = new ButtonDataList();
+		bd.add("Old Bug Fixes", cheatBugfixes, "More old fixes: Tyrantia, Lily, hangover, quest bag, Zenji, Belisa, Jiangshi, golem army and clones.");
+		bd.add("HP to 100", MightyOrNot5, "Sets your HP to 100 (made to test a broken 'NaN' HP bug).");
+		cheatAddRisky(bd, "Fix Shards", cheatFixShards, "Recounts your Radiant shards from the quests and followers you have completed, and sets your shard count to that.", "Replaces your current Radiant shard count.");
+		cheatAddRisky(bd, "Tengliu Fix", MightyOrNot6, "Swaps the misspelled 'Embodiment of Teiling' cultivation manual for the correct 'Embodiment of Tengliu' one.", "Removes and replaces a key item.");
+		cheatAddRisky(bd, "Chain of Fate", NotAnAizen, "Adds the Chain of Fate status (so you don't need to go to Ignam again for testing).", "Adds a story status effect.").disableIf(player.hasStatusEffect(StatusEffects.ChainOfFate));
+		cheatAddRisky(bd, "Cure DemiHollow", NotHollowed, "Cures the Demi-hollow state: removes Chain of Fate, Exanimation I and Empty Vessel, and resets face and eyes to human.", "Removes perks and status effects, and changes your face and eyes.");
+		cheatAddRisky(bd, "Cure Exanim.", NotHollowed2, "Cures Exanimation II-IV (bug with Evangeline's cure): removes Exanimation III-VI, giant/titanic size, elemental affinities and Spiritual Hunger; face and eyes become human.", "Removes many perks.");
+		cheatAddRisky(bd, "Exanim. Asc", MightyOrNot8, "Fixes an ascension bug for Exanimation II (resets one of its values and moves it to Exanimation III).", "Changes or removes Exanimation perks.");
+		cheatAddRisky(bd, "Hollow Speed", MightyOrNot9, "Speeds up hollow evolution testing (adds 60 to the Exanimation II counter).", "Changes a perk value.");
+		cheatAddRisky(bd, "Spirit Hunger", MightyOrNot11, "For Vacant and higher hollows that are missing it: gives Spiritual Hunger and removes Empty Vessel.", "Adds and removes perks.");
+		cheatAddRisky(bd, "Hollow 4->5", MightyOrNot9a, "Fixes the tier 4 to tier 5 hollow evolution: lowers Exanimation III, removes Exanimation V, swaps Giant Size for Titanic Size.", "Adds and removes perks.");
+		cheatAddRisky(bd, "Bone Giants", MightyOrNot12, "Fixes a negative Skeleton Giants counter (only acts if the counter is below zero).", "Changes your skeleton minion counter.");
+		cheatAddRisky(bd, "SoulEat Count", MightyOrNot14, "Corrects hollow soul-eater kill counts: moves two old counters into the soul-eater counters and zeroes the old ones.", "Changes save counters.");
+		cheatAddRisky(bd, "Spider Eggs", MightyOrNot15, "Only with the short-pregnancy setting: divides the drider (Belisa/Lily/Tyrantia) egg incubation timers by 5.", "Changes pregnancy timers.");
+		cheatAddRisky(bd, "Jiangshi Left", fixFormerJiangshi, "After curing the Jiangshi state: removes leftover Alter Bind Scroll effects (only if you no longer have the Cursed Tag).", "Removes status effects.");
+		cheatAddRisky(bd, "Test Bad End", MightyOrNot10, "Developer test of the bad-end aftermath: triggers a GAME OVER.", "This ends your current game (Game Over). Only load-from-save gets you back.");
+		submenu(bd, cheatFrontPage, 0, false);
+	}
+
+	private function cheatFixClonesAndReturn():void {
+		fixClones();
+		outputText("Clone data cleaned up.");
+		doNext(SoulforceCheats);
 	}
 
 	private function cheatBugfixes():void {
 		clearOutput();
-		outputText("Cheats made for fixing some rare bugs that can't be fixed with save-updates. Do we even have them yet? Probably 90% of this stuff is outdated.");
+		outputText("<b>Old bug fixes</b>\n\nCheats made for fixing some rare bugs that can't be fixed with save-updates. Probably 90% of this is outdated.\n\n");
+		outputText(CHEAT_RED + "Only use one if your save has that exact bug.</font>");
 		var bd:ButtonDataList = new ButtonDataList();
-		bd.add("TyrantPF", FairyTest5, "Patching Tyrantia corrupted legendaries unlock").disableIf(TyrantiaFollower.TyrantiaFollowerStage == 5 && TyrantiaFollower.TyraniaCorrupteedLegendaries == 0);
-		bd.add("LilyPregF", FairyTest3, "Curing Lily Infertility ^^").disableIf(DriderTown.LilyKidsPCPregnancy != 0 && LilyFollower.LilyFollowerState);
-		bd.add("TheHangover4",hangoverS4, "Removes Hangover from the player (by leaving you on the roof of the hotel. Hope you brought a mattress and water!)");
-		bd.add("QuestItBag", AddMaxBackpack2, "Giving missing Quest Items Bag as part of Adventure Guild welcome/promotion package.");
-		bd.add("ClickItOnce", AddMaxBackpack3, "Fixing Lover Zenji missing one status effect needed for his sex scenes menu.").disableIf(!player.hasStatusEffect(StatusEffects.ZenjiZList));
-		bd.add("BeliConfFix", belisatest2, "Belisa Confession Fix").disableIf(TyrantiaFollower.isLover() && BelisaFollower.BelisaFollowerStage >= 5 && BelisaFollower.BelisaEncounternum >= 5 && BelisaFollower.BelisaAffectionMeter >= 80 && !BelisaFollower.BelisaConfessed);
-		bd.add("FixJiangshi", jiangshiBuggedItemsCleanUpCrew0, "Shit! Here we go Again! Fixing Jiangshi! (better use it only once or may be some bugs i not plan to account for in case of using this more than once - i not blocked using it more than once so believe ppl will be reasonable to not click like mad this)");
-		bd.add("ClickItTwice", golemArmy, "Golem Army and Ascension: Additional Organ Mutation/Prestige perks correction pre global save upgrade on new public build.");
-		bd.add("FixClones", fixClones, "If you have messed up clones or negative levels or related outdated data this will clear it all away.");
+		cheatAddRisky(bd, "Tyrantia Fix", FairyTest5, "Patches Tyrantia's corrupted legendaries unlock (sets her follower stage to 4 and the legendaries flag to 1).", "Changes Tyrantia's story flags.").disableIf(TyrantiaFollower.TyrantiaFollowerStage == 5 && TyrantiaFollower.TyraniaCorrupteedLegendaries == 0);
+		cheatAddRisky(bd, "Lily Fertility", FairyTest3, "Cures Lily's infertility (resets her pregnancy counter to 0).", "Changes Lily's pregnancy state.").disableIf(DriderTown.LilyKidsPCPregnancy != 0 && LilyFollower.LilyFollowerState);
+		bd.add("Cure Hangover", hangoverS4, "Removes the Hangover effect from you, if you have it.");
+		bd.add("Quest Bag Fix", AddMaxBackpack2, "Gives the missing Quest Items Bag slots from the Adventurer Guild welcome/promotion package.");
+		cheatAddRisky(bd, "Zenji Fix", AddMaxBackpack3, "Lover Zenji: adds the missing status effect needed for his sex scenes menu.", "Adds a story status effect.").disableIf(!player.hasStatusEffect(StatusEffects.ZenjiZList));
+		cheatAddRisky(bd, "Belisa Fix", belisatest2, "Belisa confession fix: marks Belisa as having confessed.", "Changes Belisa's story flag.").disableIf(TyrantiaFollower.isLover() && BelisaFollower.BelisaFollowerStage >= 5 && BelisaFollower.BelisaEncounternum >= 5 && BelisaFollower.BelisaAffectionMeter >= 80 && !BelisaFollower.BelisaConfessed);
+		cheatAddRisky(bd, "Jiangshi Fix", jiangshiBuggedItemsCleanUpCrew0, "Re-applies the Jiangshi state correctly: unequips your gear, puts on the Jiangshi curse tag and its stat effects.", "Unequips your gear and applies the Jiangshi curse. Use it only once.");
+		cheatAddRisky(bd, "Golem/Asc Fix", golemArmy, "Corrects Golem Army ranks and old ascension Organ Mutation/Building Prestige perks to their newer versions.", "Removes and replaces perks.");
+		cheatAddRisky(bd, "Clone Fix", cheatFixClonesAndReturn, "Clears messed-up clone data, negative levels and related outdated data.", "Removes clone status effects and negative levels.");
 		submenu(bd, SoulforceCheats, 0, false);
 	}
-	
+
 	private function cheatTesting():void {
 		clearOutput();
-		outputText("Cheats made specifically for the testing needs. Use only if you're sure what you're doing - outdated test-cheats may break something and nobody will look into such bugs.");
+		outputText("<b>Testing</b>\n\n");
+		outputText(CHEAT_RED + "Cheats made for the developers' testing. Use only if you are sure: outdated test-cheats may break something and nobody will look into such bugs.</font>");
+		var antyDex:Boolean = player.hasPerk(PerkLib.AntyDexterity);
+		var dantian:Boolean = player.hasPerk(PerkLib.DantianPhylactery);
 		var bd:ButtonDataList = new ButtonDataList();
-		bd.add("LilyTest", lilytest, "Lily Trigger").disableIf(!LilyFollower.LilyFollowerState);
-		bd.add("NY(S/NS)MA-D", anTrigger, "Now you see or not see me.\n\n<i><b>(Anty-Dexterity)</b></i>");
-		bd.add("NewSoulCult", applyHangover, "Cripple your cultivation base to start anew (with a bit more milf fluff in your life).");
-		bd.add("LustBreath", FairyTest, "Replacing 1 perk with another").disableIf(player.hasPerk(PerkLib.DragonPoisonBreath));
-		bd.add(":Re", AddMaxBackpack5, "Rewind Evangeline.").disableIf(flags[kFLAGS.EVANGELINE_LVL_UP] > 0);
-		bd.add("RevertCabin", RevertCabinProgress, "Revert cabin flag back to value 2 (for bug fix test)");
-		bd.add("Gargoyle", GargoyleMenu, "To Be or Not To Be Gargoyle that is a question.");
-		bd.add("BelisaTest", belisatest3, "Belisa Trigger").disableIf(BelisaFollower.BelisaInGame && BelisaFollower.BelisaFollowerStage < 3);
-		bd.add("Test dynamic stat", TestDynamicStats, "Test Dynamic stats.");
-		bd.add("Neko Items", giveNekoItems, "All new neko items from Nekobake Inn doc");
-		bd.add("DantianPhylactery", dantianPhylacteryTest, "Getting or losing Dantian Phylactery.");
-		submenu(bd, SoulforceCheats, 0, false);
+		bd.add("Lily Scene", lilytest, "Starts a Lily encounter.").disableIf(!LilyFollower.LilyFollowerState);
+		bd.add("Anty-Dex: " + cheatOnOff(antyDex), anTrigger, "Gives or removes the Anty-Dexterity perk.");
+		cheatAddRisky(bd, "Reset Cultiv.", applyHangover, "Cripples your cultivation base to start anew: removes all soul cultivation perks, manuals and tribulation perks.", "Removes ALL your soul cultivation perks and manuals.");
+		cheatAddRisky(bd, "Lust Breath", FairyTest, "Replaces the Dragon Poison Breath perk with Dragon Lust Poison Breath.", "Removes and replaces a perk.").disableIf(player.hasPerk(PerkLib.DragonPoisonBreath));
+		cheatAddRisky(bd, "Rewind Eva", AddMaxBackpack5, "Rewinds Evangeline: resets her level, defeats, spells cast and item errand progress.", "Resets Evangeline's progress.").disableIf(flags[kFLAGS.EVANGELINE_LVL_UP] > 0);
+		cheatAddRisky(bd, "Undo Cabin", RevertCabinProgress, "Reverts the cabin building flag back to stage 2 (for testing a bug fix).", "Undoes part of your cabin progress.");
+		bd.add("Gargoyle Form", GargoyleMenu, "Become or stop being a gargoyle, and choose its body parts.");
+		bd.add("Belisa Scene", belisatest3, "Starts a Belisa encounter.").disableIf(BelisaFollower.BelisaInGame && BelisaFollower.BelisaFollowerStage < 3);
+		bd.add("Sens Buff Test", TestDynamicStats, "Tests timed stat buffs: adds +10 sensitivity that wears off over time.");
+		bd.add("Neko Items", giveNekoItems, "Gives all new neko items from the Nekobake Inn doc.");
+		bd.add("Dantian Ph: " + cheatOnOff(dantian), dantianPhylacteryTest, "Gives or removes the Dantian Phylactery perk.");
+		submenu(bd, cheatFrontPage, 0, false);
 	}
+	// ===== MOD: Cheat menu revamp (end) =====
 	
 	public function MightyOrNot15():void {
 		if (flags[kFLAGS.SCENEHUNTER_SHORT_PREG] > 0) {
