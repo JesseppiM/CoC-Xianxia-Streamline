@@ -106,15 +106,22 @@ public class TestMenu extends BaseContent
 		menu();
 		addButton(0, "Edit Character", cheatOpen, cheatEditCharacter).hint("Stats, levels, perk points, gems, EXP, body and transformation cheats. Includes typing an exact amount.");
 		addButton(1, "Spawn Items", cheatOpen, cheatSpawnItems).hint("Search for any item by name, or browse equipment, other items and materials.");
-		addButton(2, "Favorites", cheatOpen, cheatFavorites).hint("One-click shortcuts to the most used cheats.");
-		addButton(3, "Perks & Jobs", cheatOpen, cheatPerksJobs).hint("Perk bundles, hidden/prestige jobs, hex spells and perk removal.");
-		addButton(4, "Camp & NPCs", cheatOpen, cheatCampNPCs).hint("Instant cabin, recruiting or levelling camp followers, and NPC story helpers.");
-		addButton(5, "Fights&Places", cheatOpen, cheatFightsPlaces).hint("Start a test fight with an enemy, or visit the rebuilt mouse town.");
-		addButton(6, "Toggles", cheatOpen, cheatToggles).hint("On/off cheats, each showing whether it is currently ON or OFF.");
-		addButton(7, "(!) Fixes", cheatOpen, cheatFixes).hint("Old one-off bug fixes for broken saves. Most are outdated. Only use one if you know your save has that bug.");
-		addButton(8, "(!) Testing", cheatOpen, cheatTesting).hint("The developers' test buttons. Use only if you are sure: outdated tests may break something.");
-		addButton(9, "Old Debug Menu", SceneLib.debugMenu.accessDebugMenu).hint("The game's older debug menu. Who knows what it hides?");
+		addButton(2, "Test Scene", cheatTestScene).hint("Start any scene in the game directly, sorted into groups: Sex Scenes, Story & Flags, Event Perks, Followers, Shops, Miscellaneous.");
+		addButton(3, "Favorites", cheatOpen, cheatFavorites).hint("One-click shortcuts to the most used cheats.");
+		addButton(4, "Perks & Jobs", cheatOpen, cheatPerksJobs).hint("Perk bundles, hidden/prestige jobs, hex spells and perk removal.");
+		addButton(5, "Camp & NPCs", cheatOpen, cheatCampNPCs).hint("Instant cabin, recruiting or levelling camp followers, and NPC story helpers.");
+		addButton(6, "Fights&Places", cheatOpen, cheatFightsPlaces).hint("Start a test fight with an enemy, or visit the rebuilt mouse town.");
+		addButton(7, "Toggles", cheatOpen, cheatToggles).hint("On/off cheats, each showing whether it is currently ON or OFF.");
+		addButton(8, "(!) Fixes", cheatOpen, cheatFixes).hint("Old one-off bug fixes for broken saves. Most are outdated. Only use one if you know your save has that bug.");
+		addButton(9, "(!) Testing", cheatOpen, cheatTesting).hint("The developers' test buttons. Use only if you are sure: outdated tests may break something.");
+		addButton(10, "Old Debug Menu", SceneLib.debugMenu.accessDebugMenu).hint("The game's older debug menu. Who knows what it hides?");
 		addButton(14, "Back", cheatLeave);
+	}
+
+	/** MOD (Test Scene grouping): opens the grouped Test Scene screen; its Back returns to this front page. */
+	private function cheatTestScene():void {
+		cheatSection = null;
+		SceneLib.debugMenu.testScene(cheatFrontPage);
 	}
 
 	private function cheatOpen(section:Function):void {

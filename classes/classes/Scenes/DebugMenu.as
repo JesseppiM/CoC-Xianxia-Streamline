@@ -55,6 +55,7 @@ import flash.display.DisplayObject;
 import flash.events.Event;
 import flash.events.TextEvent;
 import flash.utils.describeType;
+import classes.Mods.SceneCategories; // MOD: Test Scene grouping
 
 public class DebugMenu extends BaseContent
 	{
@@ -171,8 +172,183 @@ public class DebugMenu extends BaseContent
 			doNext(playerMenu);
 		}
 
+		// ===== MOD: Test Scene grouping (start) =====
+		// The Test Scene screen now opens on a page of groups (Sex Scenes, Story & Flags, Event Perks,
+		// Followers, Shops, Miscellaneous). The groups come from classes.Mods.SceneCategories.
+		// "All scenes (A-Z)" keeps the original screen (testSceneOld below).
+		// Functions that need inputs are no longer called blindly (that could crash the game).
+
+		/** Where Back from the Test Scene top page goes (the debug menu, or the cheat menu). */
+		private var testSceneExit:Function = null;
+		private var tsObjName:String = "";
+		private var tsObj:* = null;
+		private var tsCategory:String = "";
+
+		/** Function-name keywords used to sort a scene's functions. Best guess only. Checked in this order. */
+		private static const TS_FN_GROUPS:Array = [
+			["Sex scenes", /sex|fuck|cum|blow|oral|anal|breast|nipple|tease|rape|lick|suck|kiss|cock|pussy|vag|ride|orgasm|tit|dick|milk|spank|butt|lewd|grope|bang|screw|penetrat|69|masturbat|fap|thrust|grind|tribb|horny|lust|seduc|breed|preg/i],
+			["Shops", /shop|buy|sell|store|purchase|merchant|trade|vendor|price/i],
+			["Followers", /recruit|follow|camp|lover|slave|join|pet|harem/i],
+			["Perks", /perk|blessing|gift|train/i],
+			["Story & flags", /quest|story|flag|intro|first|meet|encounter|talk|ending|finale|reward/i]
+		];
+
+		/** Opens Test Scene; Back on its top page goes to exitTo (default: the debug menu). */
+		public function testScene(exitTo:Function = null):void {
+			testSceneExit = (exitTo != null) ? exitTo : accessDebugMenu;
+			testSceneTop();
+		}
+
+		private function testSceneLeave():void {
+			testSceneUnlisten();
+			testSceneExit();
+		}
+
+		private function testSceneListen():void {
+			testSceneUnlisten();
+			mainView.mainText.addEventListener(TextEvent.LINK, testSceneLink);
+		}
+
+		private function testSceneUnlisten():void {
+			mainView.mainText.removeEventListener(TextEvent.LINK, testSceneLink);
+		}
+
+		private function testSceneLink(e:TextEvent):void {
+			var t:String = e.text;
+			var i:int = t.indexOf(":");
+			var kind:String = t.substr(0, i);
+			var val:String = t.substr(i + 1);
+			testSceneUnlisten();
+			if (kind == "obj") testSceneObject(val);
+			else if (kind == "fn") testSceneRun(val);
+			else if (kind == "all") testSceneOld(tsObj);
+		}
+
+		/** Names of all scene objects in SceneLib. */
+		private function testSceneAllNames():Array {
+			var names:Array = [];
+			for each (var v:XML in describeType(SceneLib).variable) names.push(String(v.@name));
+			return names;
+		}
+
+		private function testSceneTop():void {
+			testSceneUnlisten();
+			clearOutput();
+			outputText("<b>Test Scene</b>\n\nThis starts any scene in the game directly. Pick a group, then a character or place, then a scene.\n\n");
+			outputText("<i>The groups are a best guess made by scanning the game's code, and one character can be in several groups. Anything new from game updates lands in Miscellaneous.</i>\n\n");
+			outputText("<b>Warning:</b> starting scenes out of order can set story flags you have not earned. Save to a spare slot first.");
+			var names:Array = testSceneAllNames();
+			menu();
+			var cats:Array = SceneCategories.CATEGORIES;
+			for (var c:int = 0; c < cats.length; c++) {
+				var count:int = 0;
+				for each (var n:String in names) if (SceneCategories.categoriesOf(n).indexOf(cats[c][0]) >= 0) count++;
+				addButton(c, cats[c][1], testSceneCategory, cats[c][0]).hint(cats[c][2] + " (" + count + " characters/places)");
+			}
+			addButton(6, "All A-Z (old)", function ():void {
+				testSceneOld(null);
+			}).hint("The original Test Scene list: every scene object by its code name, A-Z.");
+			addButton(14, "Back", testSceneLeave);
+		}
+
+		private function testSceneCategory(cat:String):void {
+			tsCategory = cat;
+			clearOutput();
+			var label:String = cat;
+			for each (var c:Array in SceneCategories.CATEGORIES) if (c[0] == cat) label = c[1];
+			var list:Array = [];
+			for each (var n:String in testSceneAllNames()) {
+				if (SceneCategories.categoriesOf(n).indexOf(cat) >= 0) list.push({code: n, name: SceneCategories.friendlyName(n)});
+			}
+			list.sortOn("name", Array.CASEINSENSITIVE);
+			outputText("<b>" + label + "</b> (" + list.length + ")\n\nClick a name to see its scenes.\n\n");
+			for each (var o:Object in list) {
+				outputText("<u><a href=\"event:obj:" + o.code + "\">" + o.name + "</a></u> <font size=\"12\">(" + o.code + ")</font>\n");
+			}
+			testSceneListen();
+			menu();
+			addButton(14, "Back", function ():void {
+				testSceneUnlisten();
+				testSceneTop();
+			});
+		}
+
+		private function testSceneObject(codeName:String):void {
+			tsObjName = codeName;
+			tsObj = SceneLib[codeName];
+			clearOutput();
+			outputText("<b>" + SceneCategories.friendlyName(codeName) + "</b> <font size=\"12\">(" + codeName + ")</font>\n\n");
+			if (tsObj == null) {
+				outputText("This scene object is not available right now.");
+				menu();
+				addButton(14, "Back", testSceneBackToCategory);
+				return;
+			}
+			outputText("Click a scene to start it. <u><a href=\"event:all:\">Show everything A-Z (old view)</a></u>\n\n");
+			var funs:Array = [];
+			for each (var m:XML in describeType(tsObj).method) funs.push(String(m.@name));
+			funs.sort(Array.CASEINSENSITIVE);
+			var groups:Array = [];
+			var g:int;
+			for (g = 0; g <= TS_FN_GROUPS.length; g++) groups.push([]);
+			for each (var f:String in funs) {
+				var placed:Boolean = false;
+				for (g = 0; g < TS_FN_GROUPS.length && !placed; g++) {
+					if ((TS_FN_GROUPS[g][1] as RegExp).test(f)) {
+						groups[g].push(f);
+						placed = true;
+					}
+				}
+				if (!placed) groups[TS_FN_GROUPS.length].push(f);
+			}
+			for (g = 0; g <= TS_FN_GROUPS.length; g++) {
+				if (groups[g].length == 0) continue;
+				var title:String = g < TS_FN_GROUPS.length ? TS_FN_GROUPS[g][0] : "Other";
+				outputText("<b><u>" + title + "</u></b> <font size=\"12\">(guess from function names)</font>\n");
+				for each (var fn:String in groups[g]) outputText("<u><a href=\"event:fn:" + fn + "\">" + fn + "</a></u>\n");
+				outputText("\n");
+			}
+			testSceneListen();
+			menu();
+			addButton(14, "Back", testSceneBackToCategory);
+		}
+
+		private function testSceneBackToCategory():void {
+			testSceneUnlisten();
+			if (tsCategory != "") testSceneCategory(tsCategory);
+			else testSceneTop();
+		}
+
+		/** How many inputs a method of obj needs (0 = safe to call with none). */
+		private function testSceneRequiredArgs(obj:*, fnName:String):int {
+			var info:XMLList = describeType(obj).method.(@name == fnName);
+			if (info.length() == 0) return 0;
+			return info[0].parameter.(@optional == "false").length();
+		}
+
+		private function testSceneRun(fnName:String):void {
+			var obj:* = tsObj;
+			if (obj == null || !(obj[fnName] is Function)) {
+				testSceneObject(tsObjName);
+				return;
+			}
+			var needed:int = testSceneRequiredArgs(obj, fnName);
+			if (needed > 0) {
+				clearOutput();
+				outputText("<b>" + fnName + "</b> needs " + needed + " extra input" + (needed > 1 ? "s" : "") + " (for example which item or enemy) to run, so it can't be started from here without risking a crash.\n\nPick a different scene.");
+				doNext(curry(testSceneObject, tsObjName));
+				return;
+			}
+			clearOutput();
+			doNext(testSceneExit != null ? testSceneExit : accessDebugMenu);
+			var fun:Function = obj[fnName];
+			fun();
+		}
+		// ===== MOD: Test Scene grouping (end) =====
+
 		private var selectedScene:*;
-		private function testScene(selected:* =null):void{
+		// MOD: this is the original Test Scene screen (was "testScene"), now opened by "All A-Z (old)".
+		private function testSceneOld(selected:* =null):void{
 			clearOutput();
 			if(!selected){selected = SceneLib;}
 			selectedScene = selected;
@@ -198,20 +374,28 @@ public class DebugMenu extends BaseContent
 				mainView.mainText.removeEventListener(TextEvent.LINK, linkhandler);
 				if(e.text == "-1"){
 					mainView.mainText.removeEventListener(TextEvent.LINK, linkhandler);
-					if(selectedScene != SceneLib){testScene();}
-					else{accessDebugMenu();}
+					if(selectedScene != SceneLib){testSceneOld();} // MOD: was testScene()
+					else{testSceneTop();} // MOD: was accessDebugMenu()
 					return;
 				}
 				if(selectedScene[e.text] is Function){
+					// MOD: don't call functions that need inputs (that could crash the game)
+					var needed:int = testSceneRequiredArgs(selectedScene, e.text);
+					if (needed > 0) {
+						clearOutput();
+						outputText("<b>" + e.text + "</b> needs " + needed + " extra input(s) to run, so it can't be started from here.");
+						doNext(curry(testSceneOld, selectedScene));
+						return;
+					}
 					clearOutput();
-					doNext(accessDebugMenu);
+					doNext(testSceneExit != null ? testSceneExit : accessDebugMenu); // MOD: was accessDebugMenu
 					var selected:Function = selectedScene[e.text];
 					selectedScene = null;
 					selected();
 				}
 				else{
 					selectedScene = selectedScene[e.text];
-					testScene(selectedScene);
+					testSceneOld(selectedScene); // MOD: was testScene(selectedScene)
 				}
 
 			}
