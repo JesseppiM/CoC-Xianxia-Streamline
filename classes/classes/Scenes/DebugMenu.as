@@ -56,6 +56,8 @@ import flash.events.Event;
 import flash.events.TextEvent;
 import flash.utils.describeType;
 import classes.Mods.SceneCategories; // MOD: Test Scene grouping
+import classes.Mods.EnemyList; // MOD: Test Scene grouping
+import flash.utils.getQualifiedClassName; // MOD: Test Scene grouping
 
 public class DebugMenu extends BaseContent
 	{
@@ -186,6 +188,7 @@ public class DebugMenu extends BaseContent
 
 		/** Function-name keywords used to sort a scene's functions. Best guess only. Checked in this order. */
 		private static const TS_FN_GROUPS:Array = [
+			["Status checks (not scenes)", /^(is|has|can|should|was|get)[A-Z_]|^(helPregnant|milkSlave)$/],
 			["Sex scenes", /sex|fuck|cum|blow|oral|anal|breast|nipple|tease|rape|lick|suck|kiss|cock|pussy|vag|ride|orgasm|tit|dick|milk|spank|butt|lewd|grope|bang|screw|penetrat|69|masturbat|fap|thrust|grind|tribb|horny|lust|seduc|breed|preg/i],
 			["Shops", /shop|buy|sell|store|purchase|merchant|trade|vendor|price/i],
 			["Followers", /recruit|follow|camp|lover|slave|join|pet|harem/i],
@@ -222,6 +225,11 @@ public class DebugMenu extends BaseContent
 			if (kind == "obj") testSceneObject(val);
 			else if (kind == "fn") testSceneRun(val);
 			else if (kind == "all") testSceneOld(tsObj);
+			else if (kind == "inh") {
+				tsShowInherited = !tsShowInherited;
+				testSceneObject(tsObjName);
+			}
+			else if (kind == "en") testSceneEnemy(int(val));
 		}
 
 		/** Names of all scene objects in SceneLib. */
@@ -248,6 +256,7 @@ public class DebugMenu extends BaseContent
 			addButton(6, "All A-Z (old)", function ():void {
 				testSceneOld(null);
 			}).hint("The original Test Scene list: every scene object by its code name, A-Z.");
+			addButton(7, "Enemy Sex A-Z", testSceneEnemies).hint("Every enemy A-Z. Pick one to start its win or lose scenes (" + EnemyList.ENEMIES.length + " enemies).");
 			addButton(14, "Back", testSceneLeave);
 		}
 
@@ -276,6 +285,7 @@ public class DebugMenu extends BaseContent
 		private function testSceneObject(codeName:String):void {
 			tsObjName = codeName;
 			tsObj = SceneLib[codeName];
+			tsStatusFns = {};
 			clearOutput();
 			outputText("<b>" + SceneCategories.friendlyName(codeName) + "</b> <font size=\"12\">(" + codeName + ")</font>\n\n");
 			if (tsObj == null) {
@@ -285,14 +295,30 @@ public class DebugMenu extends BaseContent
 				return;
 			}
 			outputText("Click a scene to start it. <u><a href=\"event:all:\">Show everything A-Z (old view)</a></u>\n\n");
+			var desc:XML = describeType(tsObj);
+			var shared:Object = testSceneSharedBases();
 			var funs:Array = [];
-			for each (var m:XML in describeType(tsObj).method) funs.push(String(m.@name));
+			var hidden:int = 0;
+			for each (var m:XML in desc.method) {
+				var by:String = String(m.@declaredBy);
+				var isStatus:Boolean = String(m.@returnType) == "Boolean" && m.parameter.(@optional == "false").length() == 0;
+				if (shared[by] && !tsShowInherited) {
+					hidden++;
+					continue;
+				}
+				funs.push(String(m.@name));
+				if (isStatus) tsStatusFns[String(m.@name)] = true;
+			}
 			funs.sort(Array.CASEINSENSITIVE);
 			var groups:Array = [];
 			var g:int;
 			for (g = 0; g <= TS_FN_GROUPS.length; g++) groups.push([]);
 			for each (var f:String in funs) {
 				var placed:Boolean = false;
+				if (tsStatusFns[f]) {
+					groups[0].push(f); // Boolean "is it so?" checks are not scenes
+					placed = true;
+				}
 				for (g = 0; g < TS_FN_GROUPS.length && !placed; g++) {
 					if ((TS_FN_GROUPS[g][1] as RegExp).test(f)) {
 						groups[g].push(f);
@@ -308,9 +334,37 @@ public class DebugMenu extends BaseContent
 				for each (var fn:String in groups[g]) outputText("<u><a href=\"event:fn:" + fn + "\">" + fn + "</a></u>\n");
 				outputText("\n");
 			}
+			if (tsShowInherited) outputText("<font size=\"12\"><u><a href=\"event:inh:\">Hide the shared functions every scene has</a></u></font>\n");
+			else if (hidden > 0) outputText("<font size=\"12\">(" + hidden + " shared functions that every scene has are hidden. <u><a href=\"event:inh:\">Show them</a></u>)</font>\n");
 			testSceneListen();
 			menu();
 			addButton(14, "Back", testSceneBackToCategory);
+		}
+
+		private var tsShowInherited:Boolean = false;
+		private var tsStatusFns:Object = {};
+		private var tsShared:Object = null;
+
+		/**
+		 * Base classes that many scene objects share (BaseContent, NPCAwareContent, Utils...).
+		 * Functions declared there (like helPregnant or milkSlave) are hidden from each scene's list.
+		 * Found automatically: any class that 3 or more scene objects inherit from.
+		 */
+		private function testSceneSharedBases():Object {
+			if (tsShared) return tsShared;
+			var counts:Object = {};
+			for each (var n:String in testSceneAllNames()) {
+				var o:* = SceneLib[n];
+				if (o == null) continue;
+				for each (var ec:XML in describeType(o).extendsClass) {
+					var tn:String = String(ec.@type);
+					counts[tn] = (counts[tn] || 0) + 1;
+				}
+			}
+			tsShared = {};
+			for (var k:String in counts) if (counts[k] >= 3) tsShared[k] = true;
+			tsShared["Object"] = true;
+			return tsShared;
 		}
 
 		private function testSceneBackToCategory():void {
@@ -343,6 +397,119 @@ public class DebugMenu extends BaseContent
 			doNext(testSceneExit != null ? testSceneExit : accessDebugMenu);
 			var fun:Function = obj[fnName];
 			fun();
+		}
+		// ---------- Enemy encounters (A-Z) ----------
+		// The enemy list comes from classes.Mods.EnemyList (generated from the code by gen_enemy_list.ps1).
+		// "Win"/"Lose" start a real fight with the enemy, then end it at once with that result,
+		// so the game's own after-fight scenes run with a proper enemy in place.
+
+		private function testSceneEnemyLetter(name:String):String {
+			var c:String = name.charAt(0).toUpperCase();
+			return (c >= "A" && c <= "Z") ? c : "#";
+		}
+
+		private function testSceneEnemies():void {
+			testSceneUnlisten();
+			clearOutput();
+			outputText("<b>Enemy Encounters (A-Z)</b>\n\n" + EnemyList.ENEMIES.length + " enemies. Pick a letter, then an enemy.\n\n");
+			outputText("<i>Best-effort list made by scanning the game's code. Winning or losing starts a real fight and ends it at once, so the game's own after-fight scenes play. Some enemies only have special scenes in specific places or story moments, and a few scenes may not fit a test fight. Save to a spare slot first.</i>");
+			var counts:Object = {};
+			for each (var e:Array in EnemyList.ENEMIES) {
+				var l:String = testSceneEnemyLetter(e[0]);
+				counts[l] = (counts[l] || 0) + 1;
+			}
+			var bd:ButtonDataList = new ButtonDataList();
+			var letters:Array = ["#"];
+			for (var i:int = 0; i < 26; i++) letters.push(String.fromCharCode(65 + i));
+			for each (var L:String in letters) {
+				if (counts[L]) bd.add(L + " (" + counts[L] + ")", curry(testSceneEnemyPage, L), counts[L] + " enemies starting with " + L);
+			}
+			if (EnemyList.MANUAL.length > 0) bd.add("Needs Setup (" + EnemyList.MANUAL.length + ")", testSceneEnemyManual, "Enemies that can't be started from here (they need extra setup). Listed with their scene names for reference.");
+			submenu(bd, testSceneTop, 0, false);
+		}
+
+		private var tsEnemyLetter:String = "A";
+
+		private function testSceneEnemyPage(letter:String):void {
+			tsEnemyLetter = letter;
+			clearOutput();
+			outputText("<b>Enemies: " + letter + "</b>\n\nClick an enemy.\n\n");
+			for (var i:int = 0; i < EnemyList.ENEMIES.length; i++) {
+				var e:Array = EnemyList.ENEMIES[i];
+				if (testSceneEnemyLetter(e[0]) != letter) continue;
+				outputText("<u><a href=\"event:en:" + i + "\">" + e[0] + "</a></u>\n");
+			}
+			testSceneListen();
+			menu();
+			addButton(14, "Back", function ():void {
+				testSceneUnlisten();
+				testSceneEnemies();
+			});
+		}
+
+		private function testSceneEnemy(index:int):void {
+			var e:Array = EnemyList.ENEMIES[index];
+			clearOutput();
+			outputText("<b>" + e[0] + "</b> <font size=\"12\">(" + getQualifiedClassName(e[1]).split("::").pop() + ")</font>\n\n");
+			if (e[2]) outputText("Scenes its win/lose code leads to: <i>" + e[2] + "</i>\n\n");
+			else outputText("<i>Its win/lose scenes are built into the enemy itself (or it uses the game's default ones).</i>\n\n");
+			outputText("<b>Win</b> = you beat it (usually opens the menu of what to do with it).\n<b>Lose</b> = it beats you.\nHP or lust is how the fight ended; some enemies have different scenes for each.\n\n");
+			outputText("<i>Best effort: some encounters expect a specific place or story moment.</i>");
+			menu();
+			addButton(0, "Win (HP)", testSceneEnemyFight, index, "winHP").hint("Start a fight and win it by knocking it out.");
+			addButton(1, "Win (lust)", testSceneEnemyFight, index, "winLust").hint("Start a fight and win it by arousing it.");
+			addButton(5, "Lose (HP)", testSceneEnemyFight, index, "loseHP").hint("Start a fight and lose it by being knocked out.");
+			addButton(6, "Lose (lust)", testSceneEnemyFight, index, "loseLust").hint("Start a fight and lose it to lust.");
+			addButton(14, "Back", curry(testSceneEnemyPage, tsEnemyLetter));
+		}
+
+		private function testSceneEnemyFight(index:int, outcome:String):void {
+			var e:Array = EnemyList.ENEMIES[index];
+			var foe:Monster;
+			try {
+				foe = new (e[1] as Class)();
+			} catch (err:Error) {
+				clearOutput();
+				outputText("Sorry, " + e[0] + " can't be created outside its normal place in the story.\n\n<font size=\"12\">(" + err.message + ")</font>");
+				doNext(curry(testSceneEnemy, index));
+				return;
+			}
+			try {
+				startCombat(foe);
+				clearOutput();
+				switch (outcome) {
+					case "winHP":
+						monster.HP = monster.minHP();
+						monster.defeated_(true);
+						break;
+					case "winLust":
+						monster.lust = monster.maxOverLust();
+						monster.defeated_(false);
+						break;
+					case "loseHP":
+						player.HP = player.minHP();
+						monster.won_(true, false);
+						break;
+					default:
+						player.lust = player.maxOverLust();
+						monster.won_(false, false);
+						break;
+				}
+			} catch (err2:Error) {
+				clearOutput();
+				outputText("This encounter stopped with an error, so it probably needs its normal place in the story.\n\n<font size=\"12\">(" + err2.message + ")</font>");
+				doNext(curry(SceneLib.combat.cleanupAfterCombatImpl, null, true));
+			}
+		}
+
+		private function testSceneEnemyManual():void {
+			clearOutput();
+			outputText("<b>Needs manual setup</b>\n\nThese enemies can't be started from here, because they need extra information to be created or they are only shared templates for other enemies. Their scene names are shown for reference.\n\n");
+			for each (var e:Array in EnemyList.MANUAL) {
+				outputText("<b>" + e[0] + "</b> <font size=\"12\">(" + e[1] + ")</font>: " + e[2] + (e[3] ? ". Scenes: <i>" + e[3] + "</i>" : "") + "\n");
+			}
+			menu();
+			addButton(14, "Back", testSceneEnemies);
 		}
 		// ===== MOD: Test Scene grouping (end) =====
 
