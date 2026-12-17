@@ -2165,9 +2165,10 @@ public class PlayerInfo extends BaseContent {
 			CoC.instance.perkMenu.newPerkMenu();
 		}
 	}
-	public function perkBuyMenuOld():void {
+	public function perkBuyMenuOld(gainedMessage:String = ""):void {
 		CoC.instance.perkMenu.preferOld = true;
 		clearOutput();
+		if (gainedMessage) outputText(gainedMessage + "\n\n");
 		var perks:/*PerkType*/Array    = PerkTree.availablePerks(player, false);
 		hideMenus();
 		mainView.hideMenuButton(MainView.MENU_NEW_MAIN);
@@ -2256,6 +2257,8 @@ public class PlayerInfo extends BaseContent {
 	private function perkSelect(selected:PerkClass):void {
 		mainView.hideComboBox();
 		applyPerk(selected);
+		// Mod: stay in the perk list while points remain, instead of a "gained" screen + Next.
+		if (player.perkPoints > 0) perkBuyMenuOld("<b>" + selected.perkName + "</b> gained!");
 	}
 
 	private function perkSkip():void {

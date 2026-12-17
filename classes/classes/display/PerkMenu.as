@@ -38,6 +38,286 @@ import flash.utils.Dictionary;
 public class PerkMenu extends BaseContent {
 	public function PerkMenu() {
 	}
+	// ---- Perk grouping (mod): sections in the Perks list, Perks Database and simplified perk list ----
+	public static const PERK_GROUP_NAMES:Array = ["Racial Perks","Class Specific Perks","Event Perks","Ascension Perks","General Perks","Stat Bonus Perks"];
+	private var perkGroupListed:Dictionary = null;
+	private var perkGroupCache:Dictionary = null;
+
+	private function buildPerkGroupLists() : void
+	{
+	   var p:PerkType = null;
+	   var racial:Array = [
+	      PerkLib.AcidSpit, PerkLib.AntOvipositor, PerkLib.Araneathropy, PerkLib.AraneathropyDormant, PerkLib.ArtfulDestruction,
+	      PerkLib.AuraOfCorruption, PerkLib.AuraOfPurity, PerkLib.AvatorOfCorruption, PerkLib.AvatorOfPurity, PerkLib.AzureflameBreath,
+	      PerkLib.BeeOvipositor, PerkLib.BladeDancer, PerkLib.BouncyBody, PerkLib.BunnyEggs, PerkLib.Cinderbloom, PerkLib.ColdAffinity,
+	      PerkLib.CorruptedKitsune, PerkLib.CorruptedNinetails, PerkLib.CursedTag, PerkLib.DarkSlimeCore, PerkLib.DarknessAffinity,
+	      PerkLib.DeadMetabolism, PerkLib.DeathPriest, PerkLib.DominantAlpha, PerkLib.DragonAcidBreath, PerkLib.DragonBlackIceBreath,
+	      PerkLib.DragonDarknessBreath, PerkLib.DragonFireBreath, PerkLib.DragonIceBreath, PerkLib.DragonLightningBreath,
+	      PerkLib.DragonLustPoisonBreath, PerkLib.DragonPoisonBreath, PerkLib.DragonRegalBreath, PerkLib.DragonWaterBreath, PerkLib.DualMind,
+	      PerkLib.EasterBunnyBalls, PerkLib.EggCarrier, PerkLib.ElectrifiedDesire, PerkLib.ElvenSense, PerkLib.EnergyDependent, PerkLib.Ethereal,
+	      PerkLib.Familiar, PerkLib.FenrirSpiritstrike, PerkLib.Ferocity, PerkLib.FiendishConcentration, PerkLib.FireAffinity, PerkLib.FlawlessBody,
+	      PerkLib.FreezingBreath, PerkLib.FreezingBreathYeti, PerkLib.GentleGiant, PerkLib.Ghostslinger, PerkLib.GiantMight, PerkLib.GoblinoidBlood,
+	      PerkLib.GreaterCursedTag, PerkLib.Greedy, PerkLib.HaltedVitals, PerkLib.HarpyQueen, PerkLib.HarpyWomb, PerkLib.Hellfire,
+	      PerkLib.HellfireCoat, PerkLib.HeraldOfDeath, PerkLib.HydraAcidBreath, PerkLib.HydraRegeneration, PerkLib.IcyFlesh, PerkLib.Immortality,
+	      PerkLib.ImpNobility, PerkLib.ImpossibleHandTechnique, PerkLib.ImprovedCursedTag, PerkLib.Incorporeality, PerkLib.InkSpray,
+	      PerkLib.InnerPhylactery, PerkLib.LifeLeech, PerkLib.LightningAffinity, PerkLib.LightningClaw, PerkLib.LionHeart, PerkLib.LustyStrength,
+	      PerkLib.Lycanthropy, PerkLib.LycanthropyDormant, PerkLib.MantisOvipositor, PerkLib.MelkieSong, PerkLib.MilkMaid, PerkLib.MindFungus,
+	      PerkLib.MorphicWeaponry, PerkLib.MothOvipositor, PerkLib.MummyCurse, PerkLib.MummyLord, PerkLib.MummyLordDormant,
+	      PerkLib.NaturalSpellcasting, PerkLib.Nightshade, PerkLib.Omnicaster, PerkLib.Oviposition, PerkLib.PanLabyrinth, PerkLib.PhantomShooting,
+	      PerkLib.PhoenixFireBreath, PerkLib.PoisonNails, PerkLib.Rigidity, PerkLib.RoyalSlimeJelly, PerkLib.SagittariusAuraOfDominance,
+	      PerkLib.SealSin, PerkLib.Selachimorphanthropy, PerkLib.SelachimorphanthropyDormant, PerkLib.SlimeCore, PerkLib.SnowLily,
+	      PerkLib.SoulDrainingScream, PerkLib.SoulNexus, PerkLib.SoulSense, PerkLib.Soulless, PerkLib.SpiderOvipositor, PerkLib.SuperStrength,
+	      PerkLib.Supercharged, PerkLib.Telekinesis, PerkLib.ThickSkin, PerkLib.TitanicMight, PerkLib.Undeath, PerkLib.Venomancy,
+	      PerkLib.Vulpesthropy, PerkLib.VulpesthropyDormant, PerkLib.WailOfTheBanshee];
+	   var event:Array = [
+	      PerkLib.Aelfwine, PerkLib.AllSeeing, PerkLib.Alliance, PerkLib.AlphaProtocol, PerkLib.AlteredAnima, PerkLib.Androgyny,
+	      PerkLib.AntyDexterity, PerkLib.ArigeanKnowledge, PerkLib.Arm0r, PerkLib.BasicLeadership, PerkLib.BasiliskResistance, PerkLib.BasiliskWomb,
+	      PerkLib.BestialBlademaster, PerkLib.BicornBlessing, PerkLib.BimboBrains, PerkLib.Brawler, PerkLib.BroBrains, PerkLib.BroodMother,
+	      PerkLib.BulgeArmor, PerkLib.CentaurHunterStyleGreatPull, PerkLib.CentaurHunterStyleMeteorShot, PerkLib.CentaurHunterStyleMeteorShower,
+	      PerkLib.CentaurHunterStyleMovingShot, PerkLib.CentaurHunterStyleWindReader, PerkLib.ChiReflowAttack, PerkLib.ChiReflowDefense,
+	      PerkLib.ChiReflowLust, PerkLib.ChiReflowMagic, PerkLib.ChiReflowSpeed, PerkLib.Circuit, PerkLib.CleansingPalm, PerkLib.ColdMastery,
+	      PerkLib.CommandingTone, PerkLib.Comradery, PerkLib.ControlledBreath, PerkLib.ConvictionOfPurpose, PerkLib.Cornucopia,
+	      PerkLib.CovenantOfTheSpirits, PerkLib.CraftedArrows, PerkLib.Dantain, PerkLib.DaoOfTraning, PerkLib.DarkSlimeEmpressCore,
+	      PerkLib.DeathlyPower, PerkLib.DemonSlayer, PerkLib.DemonicLethicite, PerkLib.Diapause, PerkLib.DiaphragmControl,
+	      PerkLib.DragonFaerieBreath, PerkLib.DragonPoisonousSapBreath, PerkLib.DrillSergeant, PerkLib.ELFArcherCovenant,
+	      PerkLib.ELFElvenBattleStyle, PerkLib.ELFElvenSpearDancingTechnique, PerkLib.ELFMasterShot, PerkLib.ELFThornShot, PerkLib.ELFTwinShot,
+	      PerkLib.ElvenBounty, PerkLib.EndlessHunger, PerkLib.Enlightened, PerkLib.EnlightenedKitsune, PerkLib.EnlightenedNinetails,
+	      PerkLib.EzekielBlessing, PerkLib.Feeder, PerkLib.FenrirSpikedCollar, PerkLib.FeralHunter, PerkLib.FerasBoonAlpha,
+	      PerkLib.FerasBoonBreedingBitch, PerkLib.FerasBoonMilkingTwat, PerkLib.FerasBoonSeeder, PerkLib.FerasBoonWideOpen, PerkLib.FireLord,
+	      PerkLib.FirstAttackFlyingSword, PerkLib.FlyingSwordPath, PerkLib.FromTheFrozenWaste, PerkLib.FueledByDesire, PerkLib.FutaFaculties,
+	      PerkLib.GOBXChemical, PerkLib.GargoyleCorrupted, PerkLib.GargoylePure, PerkLib.GodOfSteel, PerkLib.GracefulBeauty,
+	      PerkLib.ImprovedVenomGland, PerkLib.IntermediateLeadership, PerkLib.KillingIntent, PerkLib.LadyGodivasFavoriteChild, PerkLib.Lazy,
+	      PerkLib.LookADistraction, PerkLib.LuststickAdapted, PerkLib.LustyRegeneration, PerkLib.MagicalFertility, PerkLib.MagicalVirility,
+	      PerkLib.MaraesGiftButtslut, PerkLib.MaraesGiftFertility, PerkLib.MaraesGiftProfractory, PerkLib.MaraesGiftStud, PerkLib.MarbleResistant,
+	      PerkLib.MarblesMilk, PerkLib.MattressActressActor, PerkLib.Medic, PerkLib.MightyFist, PerkLib.MinotaurCumAddict,
+	      PerkLib.MinotaurCumResistance, PerkLib.MiracleMetal, PerkLib.Misdirection, PerkLib.Nerd, PerkLib.NinetailsKitsuneOfBalance,
+	      PerkLib.NoGemsLost, PerkLib.OneTrackMind, PerkLib.OperraticOperator, PerkLib.PentUp, PerkLib.Phylactery, PerkLib.PiercedCrimstone,
+	      PerkLib.PiercedFertite, PerkLib.PiercedFurrite, PerkLib.PiercedIcestone, PerkLib.PiercedLethite, PerkLib.PilgrimsBounty, PerkLib.Pope,
+	      PerkLib.ProductivityDrugs, PerkLib.PsionicEmpowerment, PerkLib.PureAndLoving, PerkLib.Purifier, PerkLib.PurityBlessing,
+	      PerkLib.QueenOfTheFairies, PerkLib.RampagingBunnyStyleHipDestroyer, PerkLib.RampagingBunnyStyleHyperdrive,
+	      PerkLib.RampagingBunnyStyleLewdStrikes, PerkLib.RampagingBunnyStyleRabbitPunch, PerkLib.RampagingBunnyStyleTeasingAttack,
+	      PerkLib.RapierTraining, PerkLib.SageMedicine, PerkLib.SelfImprovement, PerkLib.SenseCorruption, PerkLib.SenseWrath, PerkLib.SensualLover,
+	      PerkLib.SexDeity, PerkLib.ShitYouTouchedSasha, PerkLib.SoaringBlades, PerkLib.SoulDrinker, PerkLib.SpinningKick, PerkLib.SpiritualHunger,
+	      PerkLib.StarSphereMastery, PerkLib.StrengthOfStone, PerkLib.StrengthenBody, PerkLib.StrengthenMagic, PerkLib.SuddenPunch,
+	      PerkLib.SweepDefenses, PerkLib.Technical, PerkLib.TransformationImmunity, PerkLib.TransformationImmunity2,
+	      PerkLib.TransformationImmunityBeeHandmaiden, PerkLib.UndeadLord, PerkLib.UnicornBlessing, PerkLib.UnnaturalStrength,
+	      PerkLib.VocalTactician, PerkLib.WayOfTheEightTrigrams, PerkLib.WayOfTheSilentStorm, PerkLib.WendigoCurse, PerkLib.Whispered,
+	      PerkLib.ZenjisInfluence2, PerkLib.ZenjisInfluence3];
+	   var ascension:Array = [
+	      PerkLib.AscensionAdditionalOrganMutation01, PerkLib.AscensionAdditionalOrganMutation02, PerkLib.AscensionAdditionalOrganMutation03,
+	      PerkLib.AscensionAdditionalOrganMutation04, PerkLib.AscensionAdditionalOrganMutationX, PerkLib.AscensionAdvTrainingX,
+	      PerkLib.AscensionBloodlineHeritage, PerkLib.AscensionBloodlust, PerkLib.AscensionBuildingPrestige01, PerkLib.AscensionBuildingPrestige02,
+	      PerkLib.AscensionBuildingPrestige03, PerkLib.AscensionBuildingPrestige04, PerkLib.AscensionBuildingPrestige05,
+	      PerkLib.AscensionBuildingPrestige06, PerkLib.AscensionBuildingPrestigeX, PerkLib.AscensionCruelChimerasThesis, PerkLib.AscensionCumHose,
+	      PerkLib.AscensionDesires, PerkLib.AscensionEndurance, PerkLib.AscensionFertility, PerkLib.AscensionFortune, PerkLib.AscensionFury,
+	      PerkLib.AscensionHardiness, PerkLib.AscensionHerosBirthrightRankX, PerkLib.AscensionHerosHeritage, PerkLib.AscensionHerosLegacy,
+	      PerkLib.AscensionHerosLineage, PerkLib.AscensionHybridTheory, PerkLib.AscensionInnerPower, PerkLib.AscensionKillingIntent,
+	      PerkLib.AscensionMenuChoiceMaybe, PerkLib.AscensionMilkFaucet, PerkLib.AscensionMoralShifter, PerkLib.AscensionMysticality,
+	      PerkLib.AscensionNaturalMetamorph, PerkLib.AscensionOneRaceToRuleThemAllX, PerkLib.AscensionSkyPoisonPearlMasteryStageX,
+	      PerkLib.AscensionSoulPurity, PerkLib.AscensionSpiritualEnlightenment, PerkLib.AscensionTolerance,
+	      PerkLib.AscensionTrancendentalGeneticMemoryExStageX, PerkLib.AscensionTrancendentalGeneticMemoryStageX,
+	      PerkLib.AscensionTranscendentalGeneticMemoryStage1, PerkLib.AscensionTranscendentalGeneticMemoryStage2,
+	      PerkLib.AscensionTranscendentalGeneticMemoryStage3, PerkLib.AscensionTranscendentalGeneticMemoryStage4,
+	      PerkLib.AscensionTranscendentalGeneticMemoryStage5, PerkLib.AscensionTranscendentalGeneticMemoryStage6, PerkLib.AscensionTranshumanism,
+	      PerkLib.AscensionTranshumanismInt, PerkLib.AscensionTranshumanismLib, PerkLib.AscensionTranshumanismSen,
+	      PerkLib.AscensionTranshumanismSpe, PerkLib.AscensionTranshumanismStr, PerkLib.AscensionTranshumanismTou,
+	      PerkLib.AscensionTranshumanismWis, PerkLib.AscensionUnderdog, PerkLib.AscensionVirility, PerkLib.AscensionWisdom, PerkLib.BloodlineAvian,
+	      PerkLib.BloodlineBat, PerkLib.BloodlineBee, PerkLib.BloodlineBunny, PerkLib.BloodlineCancer, PerkLib.BloodlineCanine,
+	      PerkLib.BloodlineCaveWyrm, PerkLib.BloodlineCentipede, PerkLib.BloodlineCyclop, PerkLib.BloodlineDeer, PerkLib.BloodlineDemon,
+	      PerkLib.BloodlineDevil, PerkLib.BloodlineDragon, PerkLib.BloodlineElf, PerkLib.BloodlineFeline, PerkLib.BloodlineGazer,
+	      PerkLib.BloodlineGhost, PerkLib.BloodlineGoblin, PerkLib.BloodlineHarpy, PerkLib.BloodlineHydra, PerkLib.BloodlineKitsune,
+	      PerkLib.BloodlineKraken, PerkLib.BloodlineLamia, PerkLib.BloodlineLizard, PerkLib.BloodlineMantis, PerkLib.BloodlineMelkie,
+	      PerkLib.BloodlineMinotaur, PerkLib.BloodlineMoth, PerkLib.BloodlineMouse, PerkLib.BloodlineMustelid, PerkLib.BloodlineOni,
+	      PerkLib.BloodlineOrc, PerkLib.BloodlinePlant, PerkLib.BloodlinePrimate, PerkLib.BloodlineRaiju, PerkLib.BloodlineRatatoskr,
+	      PerkLib.BloodlineRhino, PerkLib.BloodlineSalamander, PerkLib.BloodlineShark, PerkLib.BloodlineSpider, PerkLib.BloodlineTanuki,
+	      PerkLib.BloodlineTroll, PerkLib.BloodlineUrsine, PerkLib.BloodlineVampire, PerkLib.BloodlineWerefox, PerkLib.BloodlineWereshark,
+	      PerkLib.BloodlineWerespider, PerkLib.BloodlineWerewolf, PerkLib.BloodlineYukiOnna, PerkLib.CommonHumanBloodline,
+	      PerkLib.DarkAscensionBottomlessHunger, PerkLib.DarkAscensionEfficientSoulConsumption, PerkLib.DarkAscensionTheDarkSoul,
+	      PerkLib.ElementalBloodline, PerkLib.NobleHumanBloodline, PerkLib.PastLifeAlchemist, PerkLib.PastLifeCultivator, PerkLib.PastLifeFeral,
+	      PerkLib.PastLifeFighter, PerkLib.PastLifeFortune, PerkLib.PastLifeHealer, PerkLib.PastLifeReligious, PerkLib.PastLifeScholar,
+	      PerkLib.PastLifeScout, PerkLib.PastLifeSlacker, PerkLib.PastLifeSlut, PerkLib.PastLifeSmith, PerkLib.PastLifeTactician,
+	      PerkLib.PastLifeThief, PerkLib.PastLifeWhore, PerkLib.PrimarchBloodline, PerkLib.RoyalHumanBloodline];
+	   var statOnly:Array = [
+	      PerkLib.AdvancedEndurance, PerkLib.AdvancedSelfControl, PerkLib.AdvancedSpirituality, PerkLib.AdvancedTranquilness, PerkLib.AllSeeing,
+	      PerkLib.ArchersStaminaI, PerkLib.ArchersStaminaII, PerkLib.ArchersStaminaIII, PerkLib.ArchersStaminaIV, PerkLib.ArchersStaminaV,
+	      PerkLib.ArchersStaminaVI, PerkLib.BasicEndurance, PerkLib.BasicSelfControl, PerkLib.BasicSpirituality, PerkLib.BasicTranquilness,
+	      PerkLib.CheetahI, PerkLib.CheetahII, PerkLib.CheetahIII, PerkLib.CheetahIV, PerkLib.CheetahV, PerkLib.CheetahVI, PerkLib.ColdBlooded,
+	      PerkLib.Dean, PerkLib.DemonicDesireI, PerkLib.DemonicDesireII, PerkLib.DemonicDesireIII, PerkLib.DemonicDesireIV, PerkLib.DemonicDesireV,
+	      PerkLib.DemonicDesireVI, PerkLib.Embodiment, PerkLib.EpicEndurance, PerkLib.EpicIntelligence, PerkLib.EpicLibido, PerkLib.EpicSelfControl,
+	      PerkLib.EpicSensitivity, PerkLib.EpicSpeed, PerkLib.EpicSpirituality, PerkLib.EpicStrength, PerkLib.EpicToughness,
+	      PerkLib.EpicTranquilness, PerkLib.EpicWisdom, PerkLib.EromancyBeginner, PerkLib.Fast, PerkLib.GoliathI, PerkLib.GoliathII,
+	      PerkLib.GoliathIII, PerkLib.GoliathIV, PerkLib.GoliathV, PerkLib.GoliathVI, PerkLib.HalfStepToAdvancedEndurance,
+	      PerkLib.HalfStepToAdvancedSelfControl, PerkLib.HalfStepToAdvancedSpirituality, PerkLib.HalfStepToAdvancedTranquilness,
+	      PerkLib.HalfStepToEpicEndurance, PerkLib.HalfStepToEpicSelfControl, PerkLib.HalfStepToEpicSpirituality,
+	      PerkLib.HalfStepToEpicTranquilness, PerkLib.HalfStepToImprovedEndurance, PerkLib.HalfStepToImprovedSelfControl,
+	      PerkLib.HalfStepToImprovedSpirituality, PerkLib.HalfStepToImprovedTranquilness, PerkLib.HalfStepToInhumanEndurance,
+	      PerkLib.HalfStepToInhumanSelfControl, PerkLib.HalfStepToInhumanSpirituality, PerkLib.HalfStepToInhumanTranquilness,
+	      PerkLib.HalfStepToLegendaryEndurance, PerkLib.HalfStepToLegendarySelfControl, PerkLib.HalfStepToLegendarySpirituality,
+	      PerkLib.HalfStepToLegendaryTranquilness, PerkLib.HalfStepToMythicalEndurance, PerkLib.HalfStepToMythicalSelfControl,
+	      PerkLib.HalfStepToMythicalSpirituality, PerkLib.HalfStepToMythicalTranquilness, PerkLib.HalfStepToPeerlessEndurance,
+	      PerkLib.HalfStepToPeerlessSelfControl, PerkLib.HalfStepToPeerlessSpirituality, PerkLib.HalfStepToPeerlessTranquilness,
+	      PerkLib.HalfStepToSuperiorEndurance, PerkLib.HalfStepToSuperiorSelfControl, PerkLib.HalfStepToSuperiorSpirituality,
+	      PerkLib.HalfStepToSuperiorTranquilness, PerkLib.HotBlooded, PerkLib.ImprovedEndurance, PerkLib.ImprovedSelfControl,
+	      PerkLib.ImprovedSpirituality, PerkLib.ImprovedTranquilness, PerkLib.InControl, PerkLib.InhumanDesireI, PerkLib.InhumanDesireII,
+	      PerkLib.InhumanDesireIII, PerkLib.InhumanDesireIV, PerkLib.InhumanDesireV, PerkLib.InhumanDesireVI, PerkLib.InhumanEndurance,
+	      PerkLib.InhumanSelfControl, PerkLib.InhumanSpirituality, PerkLib.InhumanTranquilness, PerkLib.InsightfulResourcesI,
+	      PerkLib.InsightfulResourcesII, PerkLib.InsightfulResourcesIII, PerkLib.InsightfulResourcesIV, PerkLib.InsightfulResourcesV,
+	      PerkLib.InsightfulResourcesVI, PerkLib.LegendaryEndurance, PerkLib.LegendaryIntelligence, PerkLib.LegendaryLibido,
+	      PerkLib.LegendarySelfControl, PerkLib.LegendarySensitivity, PerkLib.LegendarySpeed, PerkLib.LegendarySpirituality,
+	      PerkLib.LegendaryStrength, PerkLib.LegendaryToughness, PerkLib.LegendaryTranquilness, PerkLib.LegendaryWisdom,
+	      PerkLib.LimitBreakerBody1stStage, PerkLib.LimitBreakerBody3rdStage, PerkLib.LimitBreakerSoul2ndStage, PerkLib.Lusty,
+	      PerkLib.MindOverBodyI, PerkLib.MindOverBodyII, PerkLib.MindOverBodyIII, PerkLib.MindOverBodyIV, PerkLib.MindOverBodyV,
+	      PerkLib.MindOverBodyVI, PerkLib.MythicalEndurance, PerkLib.MythicalIntelligence, PerkLib.MythicalLibido, PerkLib.MythicalSelfControl,
+	      PerkLib.MythicalSensitivity, PerkLib.MythicalSpeed, PerkLib.MythicalSpirituality, PerkLib.MythicalStrength, PerkLib.MythicalToughness,
+	      PerkLib.MythicalTranquilness, PerkLib.MythicalWisdom, PerkLib.Nerd, PerkLib.Nymphomania, PerkLib.PathOfEnlightenment,
+	      PerkLib.PeerlessEndurance, PerkLib.PeerlessSelfControl, PerkLib.PeerlessSpirituality, PerkLib.PeerlessTranquilness, PerkLib.President,
+	      PerkLib.Principle, PerkLib.Professor, PerkLib.RefinedBodyI, PerkLib.RefinedBodyII, PerkLib.RefinedBodyIII, PerkLib.RefinedBodyIV,
+	      PerkLib.RefinedBodyV, PerkLib.RefinedBodyVI, PerkLib.Sensitive, PerkLib.Smart, PerkLib.SoulPowered, PerkLib.Strong, PerkLib.Studious,
+	      PerkLib.SuperiorEndurance, PerkLib.SuperiorSelfControl, PerkLib.SuperiorSpirituality, PerkLib.SuperiorTranquilness, PerkLib.TankI,
+	      PerkLib.TankII, PerkLib.TankIII, PerkLib.TankIV, PerkLib.TankV, PerkLib.TankVI, PerkLib.Teacher, PerkLib.Tough, PerkLib.UnlockArdor,
+	      PerkLib.UnlockArdor2ndStage, PerkLib.UnlockArdor3rdStage, PerkLib.UnlockArdor4thStage, PerkLib.UnlockBody, PerkLib.UnlockBody2ndStage,
+	      PerkLib.UnlockBody3rdStage, PerkLib.UnlockBody4thStage, PerkLib.UnlockEndurance, PerkLib.UnlockEndurance2ndStage,
+	      PerkLib.UnlockEndurance3rdStage, PerkLib.UnlockEndurance4thStage, PerkLib.UnlockForce, PerkLib.UnlockForce2ndStage,
+	      PerkLib.UnlockForce3rdStage, PerkLib.UnlockForce4thStage, PerkLib.UnlockId, PerkLib.UnlockId2ndStage, PerkLib.UnlockId3rdStage,
+	      PerkLib.UnlockId4thStage, PerkLib.UnlockMind, PerkLib.UnlockMind2ndStage, PerkLib.UnlockSpirit, PerkLib.UnlockSpirit2ndStage,
+	      PerkLib.UnlockSpirit3rdStage, PerkLib.UnlockSpirit4thStage, PerkLib.Wise, PerkLib.Wizened];
+	   this.perkGroupListed = new Dictionary();
+	   this.perkGroupCache = new Dictionary();
+	   for each(p in racial)
+	   {
+	      this.perkGroupListed[p] = 0;
+	   }
+	   for each(p in event)
+	   {
+	      this.perkGroupListed[p] = 2;
+	   }
+	   for each(p in ascension)
+	   {
+	      this.perkGroupListed[p] = 3;
+	   }
+	   for each(p in statOnly)
+	   {
+	      this.perkGroupListed[p] = 5;
+	   }
+	}
+	
+	private function perkHasRaceRequirement(p:PerkType) : Boolean
+	{
+	   var req:Object = null;
+	   for each(req in p.requirements)
+	   {
+	      if(Boolean(req) && (req.type == "race" || req.type == "anyrace"))
+	      {
+	         return true;
+	      }
+	   }
+	   return false;
+	}
+	
+	private function perkIsClassPerk(p:PerkType) : Boolean
+	{
+	   var pid:String = String(p.id);
+	   if(pid.indexOf("Job: ") == 0 || pid.indexOf("Hidden Job: ") == 0 || pid.indexOf("Prestige Job: ") == 0 || pid.indexOf("Deity Job: ") == 0)
+	   {
+	      return true;
+	   }
+	   try
+	   {
+	      return PerkLib.isJob(p) || PerkTree.getJobs(p) != null;
+	   }
+	   catch(error:Error)
+	   {
+	   }
+	   return false;
+	}
+	
+	public function perkGroup(p:PerkType) : int
+	{
+	   var g:int = 4;
+	   var listed:* = undefined;
+	   var pid:String = null;
+	   if(p == null)
+	   {
+	      return 4;
+	   }
+	   if(this.perkGroupListed == null)
+	   {
+	      this.buildPerkGroupLists();
+	   }
+	   if(this.perkGroupCache[p] !== undefined)
+	   {
+	      return int(this.perkGroupCache[p]);
+	   }
+	   listed = this.perkGroupListed[p];
+	   pid = String(p.id);
+	   if(listed === 5)
+	   {
+	      g = 5;
+	   }
+	   else if(listed === 3 || pid.indexOf("Ascension") == 0 || pid.indexOf("Dark Ascension") == 0)
+	   {
+	      g = 3;
+	   }
+	   else if(this.perkIsClassPerk(p))
+	   {
+	      g = 1;
+	   }
+	   else if(listed === 0 || this.perkHasRaceRequirement(p))
+	   {
+	      g = 0;
+	   }
+	   else if(listed === 2)
+	   {
+	      g = 2;
+	   }
+	   this.perkGroupCache[p] = g;
+	   return g;
+	}
+	
+	private function perkGroupHeader(g:int, continued:Boolean = false) : String
+	{
+	   return "\n<b><u>" + PERK_GROUP_NAMES[g] + (continued ? " (continued)" : "") + "</u></b>\n";
+	}
+	
+	private function perkSortName(p:PerkType) : String
+	{
+	   try
+	   {
+	      return p.name().toUpperCase();
+	   }
+	   catch(error:Error)
+	   {
+	   }
+	   return String(p.id).toUpperCase();
+	}
+	
+	public function groupPerkTypes(perks:Array, keepOrder:Boolean = false) : Array
+	{
+	   var p:PerkType = null;
+	   var g:int = 0;
+	   var buckets:Array = [[],[],[],[],[],[]];
+	   var result:Array = [];
+	   for each(p in perks)
+	   {
+	      buckets[this.perkGroup(p)].push(p);
+	   }
+	   for(g = 0; g < buckets.length; g++)
+	   {
+	      if(!keepOrder)
+	      {
+	         buckets[g].sort(function(a:PerkType, b:PerkType):int
+	         {
+	            var na:String = perkSortName(a);
+	            var nb:String = perkSortName(b);
+	            return na < nb ? -1 : (na > nb ? 1 : 0);
+	         });
+	      }
+	      result = result.concat(buckets[g]);
+	   }
+	   return result;
+	}
+	// ---- end perk grouping ----
+
 	public function displayPerks():void {
 		clearOutput();
 		displayHeader("Perks (Total: " + (player.perks.length + player.perksCountForMergedOnes()) + " / Merged: " + player.perksCountForMergedOnes() + ")");
@@ -51,9 +331,20 @@ public class PerkMenu extends BaseContent {
 			//for each (var oldMutate:PerkType in MutationsLib.mutationsArray("", true)){
 			//	mutationsArray.push(oldMutate)
 			//}
+			var groupedTypes:Array = [];
 			for each (var temp:PerkClass in perkList){
-				if (!(mutationsArray.indexOf(temp.ptype) >= 0))
+				if (!(mutationsArray.indexOf(temp.ptype) >= 0)) groupedTypes.push(temp.ptype);
+			}
+			groupedTypes = groupPerkTypes(groupedTypes);
+			var lastGroup:int = -1;
+			for each (var gtype:PerkType in groupedTypes){
+				temp = player.getPerk(gtype);
+				if (temp)
 				{
+					if (perkGroup(gtype) != lastGroup) {
+						lastGroup = perkGroup(gtype);
+						outputText(perkGroupHeader(lastGroup));
+					}
 					try{
 						outputText("<b>" + temp.perkName + "</b> - " + temp.perkDesc + "\n");
 
@@ -1333,7 +1624,7 @@ public class PerkMenu extends BaseContent {
 			blocksCache[row] = [btn,text1,text2];
 		}
 		var textwidth:Number = MainView.TEXTZONE_W - MainView.BTN_H - 16;
-		btn.show("", curry(CoC.instance.playerInfo.applyPerk, pc)).icon("Right");
+		btn.show("", curry(pickPerkAndStay, pc)).icon("Right");
 		
 		var perkName:String = "<b>"+pc.perkName+"</b>";
 		if (perk.tierList) {
@@ -1384,10 +1675,24 @@ public class PerkMenu extends BaseContent {
 		}
 	}
 	
-	public function newPerkMenu(category:* =null):void {
+	// Mod: picking a perk keeps you in the perk menu, on the same category, instead of
+	// showing a "gained" screen and sending you back to the category list.
+	private var currentPerkCategory:* = null;
+	private function pickPerkAndStay(pc:PerkClass):void {
+		if (player.perkPoints <= 0 || player.hasPerk(pc.ptype)) {
+			newPerkMenu(currentPerkCategory);
+			return;
+		}
+		CoC.instance.playerInfo.applyPerk(pc);
+		newPerkMenu(currentPerkCategory, "<b>" + pc.perkName + "</b> gained!");
+	}
+
+	public function newPerkMenu(category:* =null, gainedMessage:String = ""):void {
 		preferOld = false;
+		currentPerkCategory = category;
 		mainView.toolTipView.hide();
 		clearOutput();
+		if (gainedMessage) outputText(gainedMessage + "\n");
 		outputText("You have <b>"+numberOfThings(player.perkPoints, "perk point")+"</b>.\n\n");
 		
 		const NCOLS:int = 15;
@@ -1619,13 +1924,19 @@ public class PerkMenu extends BaseContent {
 				temp.push(pPerks)
 			}
 		}
-		allPerks = temp;
+		allPerks = groupPerkTypes(temp, true);
 		clearOutput();
 		menu(); //Clear the other buttons out the way
 		var perks:Array = allPerks.slice(page*count,(page+1)*count);
 		displayHeader("All Perks ("+(1+page*count)+"-"+(page*count+perks.length)+
 					  "/"+allPerks.length+")");
+		var lastGroup:int = -1;
 		for each (var ptype:PerkType in perks) {
+			if (perkGroup(ptype) != lastGroup) {
+				lastGroup = perkGroup(ptype);
+				var continued:Boolean = page > 0 && ptype == perks[0] && perkGroup(allPerks[page*count - 1]) == lastGroup;
+				outputText(perkGroupHeader(lastGroup, continued));
+			}
 			var pclass:PerkClass = player.getPerk(ptype)
 
 			var color:String;
@@ -1776,7 +2087,12 @@ public class PerkMenu extends BaseContent {
 		}
 
 		function perkOut():void {//Results of just the perks that are left.
-			for each(var pPerk:PerkType in endlist.sort()) {
+			var lastGroup:int = -1;
+			for each(var pPerk:PerkType in groupPerkTypes(endlist)) {
+				if (perkGroup(pPerk) != lastGroup) {
+					lastGroup = perkGroup(pPerk);
+					outputText(perkGroupHeader(lastGroup));
+				}
 				outputText("<b>" + pPerk.name() + ":</b> ");
 				try {
 					var pclass:PerkClass = player.getPerk(pPerk);
