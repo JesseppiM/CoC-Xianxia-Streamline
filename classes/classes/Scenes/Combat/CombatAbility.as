@@ -396,6 +396,7 @@ public class CombatAbility extends BaseCombatContent {
 		fullDesc += description + "\n";
 		
 		var effectDesc:String = describeEffectVs(target);
+		if (effectDesc) effectDesc = adjustPreviewForTarget(effectDesc, target);
 		if (effectDesc) fullDesc += "\n<b>Effect: "+effectDesc+"</b>";
 		
 		var costs:/*String*/Array = costDescription();
@@ -660,6 +661,47 @@ public class CombatAbility extends BaseCombatContent {
 	 */
 	public function numberFormat(damage:Number):String {
 		return formatNumber(Math.floor(Math.abs(damage)));
+	}
+
+	/**
+	 * Damage previews are calculated before the target's resistances and the difficulty/NG+ reductions
+	 * that doDamage applies. This rescales every "<number> [type] damage" in an effect description
+	 * so the preview matches what the attack will actually deal to the current target.
+	 */
+	protected function adjustPreviewForTarget(desc:String, target:Monster):String {
+		if (target == null) return desc;
+		var self:CombatAbility = this;
+		//matches "1,234 damage", "1,234 fire damage", "1,234(x12) fire damage" and "1,234 HP leech"
+		var pattern:RegExp = /(\d[\d,]*(?:\.\d+)?)(\s*\(x\d+\))?(\s+)((?:[A-Za-z]+\s+){0,2}?)(damage|HP leech)/g;
+		return desc.replace(pattern, function(...m):String {
+			var value:Number = Number(String(m[1]).split(",").join(""));
+			if (isNaN(value)) return m[0];
+			var typeWords:String = String(m[4]).toLowerCase();
+			if (m[5] == "HP leech") typeWords = "magical";
+			value *= self.previewDamageFactor(typeWords, target);
+			return self.numberFormat(Math.round(value)) + (m[2] ? m[2] : "") + m[3] + m[4] + m[5];
+		});
+	}
+	public function previewDamageFactor(typeWords:String, target:Monster):Number {
+		var factor:Number = 1;
+		//damagePercent() raises a Masochist enemy's lust as a side effect, so restore it afterwards
+		var savedLust:Number = target.lust;
+		var isLust:Boolean = typeWords.indexOf("lust") >= 0;
+		if (!isLust) {
+			if (typeWords.indexOf("psychic") >= 0 || typeWords.indexOf("true") >= 0) {
+				//no resistance applied in doPsychicDamage / doTrueDamage
+			} else if (typeWords.indexOf("physical") >= 0 || (typeWords == "" && hasTag(TAG_PHYSICAL) && !hasTag(TAG_MAGICAL))) {
+				factor *= target.damagePercent() / 100;
+			} else {
+				factor *= target.damageMagicalPercent() / 100;
+			}
+			if (flags[kFLAGS.NEW_GAME_PLUS_LEVEL] >= 1) factor *= combat.doDamageAscensionModifer();
+			factor *= combat.doDamageReduction(); //level difference between player and enemy
+		}
+		var diffDiv:Number = target.damageReductionBasedOnDifficulty();
+		if (diffDiv > 1) factor /= diffDiv;
+		target.lust = savedLust;
+		return factor;
 	}
 
 }
