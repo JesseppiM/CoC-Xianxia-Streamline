@@ -7041,12 +7041,52 @@ public class Combat extends BaseContent {
             sz++;
         }
 	    dmgText = '<font size="'+sz+'">'+dmgText+"</font>";
+        var dmgBefore:int = CoC.instance.currentText.length;
         if (elementTag == ""){
             outputText("<b>([font-" + (damage < 0 ? "heal" : damage == 0 ? "miss" : lustColor ? "lust" : "damage") + "]" + text + dmgText + "[/font])</b>");
         }
         else {
             outputText("<b>[font-" + elementTag + "](" + text + dmgText + " " + elementTag + ")[/font]</b>");
         }
+        groupDamageNumbers(dmgBefore);
+    }
+
+    // Damage number grouping: identical numbers printed back to back (no other text between them,
+    // e.g. one minion volley or one multi-hit attack) are merged into "(N) x5" instead of "(N)(N)(N)(N)(N)".
+    private var dmgRunStart:int = -1;
+    private var dmgRunEnd:int = -1;
+    private var dmgRunRendered:String = "";
+    private var dmgRunKeys:Array = [];
+    private var dmgRunCounts:Array = [];
+    private function groupDamageNumbers(before:int):void {
+        var ct:String = CoC.instance.currentText;
+        var piece:String = ct.substring(before);
+        var continuing:Boolean = dmgRunStart >= 0 && before == dmgRunEnd && dmgRunEnd <= ct.length
+                && ct.substring(dmgRunStart, dmgRunEnd) == dmgRunRendered;
+        if (!continuing) {
+            dmgRunStart = before;
+            dmgRunKeys = [piece];
+            dmgRunCounts = [1];
+            dmgRunRendered = piece;
+            dmgRunEnd = ct.length;
+            return;
+        }
+        var idx:int = dmgRunKeys.indexOf(piece);
+        if (idx < 0) {
+            dmgRunKeys.push(piece);
+            dmgRunCounts.push(1);
+        } else {
+            dmgRunCounts[idx]++;
+        }
+        var out:String = "";
+        for (var i:int = 0; i < dmgRunKeys.length; i++) {
+            if (i > 0 && dmgRunCounts[i - 1] > 1) out += " ";
+            out += dmgRunKeys[i];
+            if (dmgRunCounts[i] > 1) out += "<b> x" + dmgRunCounts[i] + "</b>";
+        }
+        CoC.instance.currentText = ct.substring(0, dmgRunStart) + out;
+        dmgRunRendered = out;
+        dmgRunEnd = CoC.instance.currentText.length;
         /*
         var damagemsg:Array = new Array(String(damage).length);
         var damageTemp:Number = damage;
