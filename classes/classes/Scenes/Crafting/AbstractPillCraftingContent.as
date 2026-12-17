@@ -1,6 +1,7 @@
 package classes.Scenes.Crafting {
 import classes.BaseContent;
 import classes.GlobalFlags.kFLAGS;
+import classes.ItemType;
 import classes.Items.Alchemy.AlchemyLib;
 import classes.Items.Alchemy.AlchemyReagent;
 import classes.Scenes.Crafting;
@@ -32,7 +33,31 @@ public class AbstractPillCraftingContent extends BaseContent {
 		// implement in subclass
 	}
 	
+	// Pills made per refinement, from the furnace tier: simple x1, good x2, ancient x5
+	protected function pillCount():int {
+		return Crafting.tierMultiplier(Crafting.furnaceLevel);
+	}
+	/**
+	 * Give `n` copies of `pill` to the player, opening the item overflow menu when the inventory is full.
+	 */
+	protected function givePills(pill:ItemType, n:int, next:Function):void {
+		if (n <= 0) {
+			next();
+			return;
+		}
+		var added:int = inventory.tryAddMultipleItemsToPlayer(pill, n);
+		if (added >= n) {
+			next();
+		} else {
+			inventory.takeItem(pill, curry(givePills, pill, n - added - 1, next));
+		}
+	}
+	// Every refinement is a radiant success.
 	protected function calcPillChances():/*Number*/Array {
+		return [0, 0, 0, 0, 0, 100];
+	}
+	// Old quality roll, kept for reference
+	protected function calcPillChancesLegacy():/*Number*/Array {
 		var result:/*Number*/Array = furnaceObject().refineChances.slice();
 		normalizeArray(result, 100);
 		// +25% to raise a level per spirit stone
@@ -66,6 +91,8 @@ public class AbstractPillCraftingContent extends BaseContent {
 			outputText("</li>");
 		}
 		outputText("</ul>");
+		var npills:int = pillCount();
+		outputText("<b>Pills per refinement</b>: " + npills + (npills > 1 ? " (from your " + furnaceName() + ")" : "") + "\n");
 		if (furnaceStones == stoneLimit()) {
 			outputText("\n\nYou can't fit more spirit stones in the furnace!");
 			if (silly()) outputText(" The pile emits an eerie blue glow and you hear a chaotic, intermittent clicking noise.");
@@ -74,9 +101,7 @@ public class AbstractPillCraftingContent extends BaseContent {
 
 	protected function setAddSSButton(btn:int):void {
 		button(btn).show("Add S.Stone", addSpiritStoneToFurnace)
-				 .hint("Put spirit stone into furnace to improve the pill quality.\n\nShift+click to add maximum.")
-				 .disableIf(flags[kFLAGS.SPIRIT_STONES] <= 0)
-				 .disableIf(furnaceStones >= stoneLimit());
+				 .disable("Every refinement is already radiant. Spirit stones are not needed.");
 	}
 	protected function setTakeSSButton(btn:int):void {
 		button(btn).show("Take S.Stone", takeSpiritStoneFromFurnace)
@@ -84,6 +109,7 @@ public class AbstractPillCraftingContent extends BaseContent {
 				 .disableIf(furnaceStones == 0);
 	}
 	protected function printStonesInFurnace():void {
+		if (furnaceStones <= 0) return;
 		outputText("\n<b>Spirit Stones</b>: " + furnaceStones + "/" + stoneSafeLimit() + ". ");
 		if (silly() && furnaceStones == stoneLimit()) {
 			outputText("<b>WARNING: Prepare for unforeseen consequences. </b>");

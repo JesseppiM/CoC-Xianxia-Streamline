@@ -150,6 +150,19 @@ public class Crafting extends BaseContent implements SaveableState
 		// Catalyst currently in the alembic, or null
 		public static var alembicCatalyst:AlembicCatalyst = null;
 		public static var furnaceLevel:int                = 0;
+		// Alembic Catalyst Set focus: AlchemyLib.RT_NOTHING, RT_SUBSTANCE or RT_RESIDUE
+		public static var catalystFocus:int = 0;
+
+		// Key items that represent alchemy equipment (value1 = tier for tools)
+		public static const KEY_ALEMBIC:String      = "Alchemical Alembic";
+		public static const KEY_FURNACE:String      = "Pill Furnace";
+		public static const KEY_CATALYST_SET:String = "Alembic Catalyst Set";
+		public static const KEY_RECIPE_BOOK:String  = "Alchemy Recipe Book";
+		public static const KEY_TELADRE_MAG2:String = "Tel'Adre Magazine Issue 2";
+		// Reward multiplier per tool tier: none, simple, good, ancient
+		public static const TIER_MULTIPLIERS:Array = [1, 1, 2, 5];
+		// Price of the Alembic Catalyst Set at He'Xin'Dao
+		public static const CATALYST_SET_PRICE:int = 4000;
 		// Times used Xianxia MC powers
 		public static var xmcLuck:int = 0;
 		// Amount of 'stinky goo' produced when refining ingredients
@@ -262,6 +275,7 @@ public class Crafting extends BaseContent implements SaveableState
 			alembicLevel = 0;
 			alembicCatalyst = null;
 			furnaceLevel = 0;
+			catalystFocus = 0;
 			xmcLuck = 0;
 			gooProduced = 0;
 			substanceStock = {};
@@ -363,6 +377,7 @@ public class Crafting extends BaseContent implements SaveableState
 				"alembicLevel": alembicLevel,
 				"alembicCatalyst": alembicCatalyst?alembicCatalyst.id:null,
 				"furnaceLevel": furnaceLevel,
+				"catalystFocus": catalystFocus,
 				"substanceStock": substanceStock,
 				"essenceStock": essenceStock,
 				"residueStock": residueStock,
@@ -460,6 +475,7 @@ public class Crafting extends BaseContent implements SaveableState
 				alembicLevel = intOr(o["alembicLevel"], 0);
 				alembicCatalyst = ItemType.lookupItem(stringOr(o["alembicCatalyst"], "")) as AlembicCatalyst;
 				furnaceLevel = intOr(o["furnaceLevel"], 0);
+				catalystFocus = intOr(o["catalystFocus"], 0);
 				substanceStock = objectOr(o["substanceStock"], {});
 				essenceStock = objectOr(o["essenceStock"], {});
 				residueStock = objectOr(o["residueStock"], {});
@@ -850,8 +866,49 @@ private function craftingMaterialsMoonstone1Down():void {
 			return false;
 		}
 
+		public static function tierMultiplier(level:int):int {
+			return TIER_MULTIPLIERS[level] || 1;
+		}
+		public function hasCatalystSet():Boolean {
+			return player.hasKeyItem(KEY_CATALYST_SET) >= 0;
+		}
+		public function hasRecipeBook():Boolean {
+			return player.hasKeyItem(KEY_RECIPE_BOOK) >= 0 || player.hasKeyItem(KEY_TELADRE_MAG2) >= 0;
+		}
+		public function giveCatalystSet():void {
+			if (!hasCatalystSet()) player.createKeyItem(KEY_CATALYST_SET, 0, 0, 0, 0);
+		}
+		private function syncToolKeyItem(name:String, level:int):void {
+			var i:int = player.hasKeyItem(name);
+			if (level <= 0) {
+				if (i >= 0) player.removeKeyItem(name);
+			} else if (i < 0) {
+				player.createKeyItem(name, level, 0, 0, 0);
+			} else {
+				player.keyItems[i].value1 = level;
+			}
+		}
+		/**
+		 * Keep alchemy key items in step with the camp equipment:
+		 * alembic and furnace key items (value1 = tier), Recipe Book for magazine owners,
+		 * and old catalyst left in the alembic turned into the Catalyst Set.
+		 */
+		public function syncAlchemyKeyItems():void {
+			syncToolKeyItem(KEY_ALEMBIC, alembicLevel);
+			syncToolKeyItem(KEY_FURNACE, furnaceLevel);
+			if (player.hasKeyItem(KEY_TELADRE_MAG2) >= 0 && player.hasKeyItem(KEY_RECIPE_BOOK) < 0) {
+				player.createKeyItem(KEY_RECIPE_BOOK, 0, 0, 0, 0);
+			}
+			if (alembicCatalyst != null) {
+				giveCatalystSet();
+				alembicCatalyst = null;
+			}
+			if (catalystFocus != AlchemyLib.RT_SUBSTANCE && catalystFocus != AlchemyLib.RT_RESIDUE) catalystFocus = AlchemyLib.RT_NOTHING;
+		}
+
 		public function craftingMain():void {
 			clearOutput();
+			syncAlchemyKeyItems();
 
 			if (alembicLevel > 0) {
 				outputText("You can use your "+alchemyExtraction.alembicName()+" to extract alchemical reagents from consumable items.\n");
@@ -935,10 +992,12 @@ private function craftingMaterialsMoonstone1Down():void {
 			outputText("</ul>");
 			function setAlembic(level:int):void {
 				alembicLevel = level;
+				syncAlchemyKeyItems();
 				craftingCheats();
 			}
 			function setFurnace(level:int):void {
 				furnaceLevel = level;
+				syncAlchemyKeyItems();
 				craftingCheats();
 			}
 			function cheatReagents():void {
@@ -1003,7 +1062,7 @@ private function craftingMaterialsMoonstone1Down():void {
 			button(10).show("Alembic3", curry(setAlembic, 3));
 			button(11).show("Furnace3", curry(setFurnace, 3));
 			button(13).show("Items", cheatSpawnItems)
-					  .hint("Spawn items like alembic catalysts.");
+					  .hint("Spawn stat pill ingredients and old alembic catalysts.");
 			button(14).show("Back", craftingMain);
 		}
 

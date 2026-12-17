@@ -305,6 +305,7 @@ public class HeXinDao extends BaseContent
 		}
 		function buyAlembic(tier:int, priceGems:int):void {
 			Crafting.alembicLevel = tier;
+			SceneLib.crafting.syncAlchemyKeyItems();
 			player.gems -= priceGems;
 			outputText("\n\n<b>"+capitalizeFirstLetter(Crafting.ALEMBIC_LEVELS[tier].name)+" purchased!</b>");
 			statScreenRefresh();
@@ -312,16 +313,18 @@ public class HeXinDao extends BaseContent
 		}
 		function buyFurnace(tier:int, priceGems:int):void {
 			Crafting.furnaceLevel = tier;
+			SceneLib.crafting.syncAlchemyKeyItems();
 			player.gems -= priceGems;
 			outputText("\n\n<b>"+capitalizeFirstLetter(Crafting.FURNACE_LEVELS[tier].name)+" purchased!</b>");
 			statScreenRefresh();
 			doNext(alchemyTools);
 		}
-		function buyCatalyst(itype:ItemType):void {
-			player.gems -= 1000;
-			outputText("\n\n<b>"+itype.shortName+" purchased!</b>");
+		function buyCatalystSet():void {
+			player.gems -= Crafting.CATALYST_SET_PRICE;
+			SceneLib.crafting.giveCatalystSet();
+			outputText("\n\n<b>Alembic Catalyst Set purchased! (Key item)</b>");
 			statScreenRefresh();
-			inventory.takeItem(itype, alchemyTools);
+			doNext(alchemyTools);
 		}
 		menu();
 		button(0).show("Alembic I", curry(buyAlembic, Crafting.ALEMBIC_LEVEL_SIMPLE, Crafting.ALEMBIC_LEVELS[Crafting.ALEMBIC_LEVEL_SIMPLE].value))
@@ -333,10 +336,10 @@ public class HeXinDao extends BaseContent
 				 .hint("Buy a simple alchemic furnace to combine substances into pills.\n\nCost: "+Crafting.FURNACE_LEVELS[Crafting.FURNACE_LEVEL_SIMPLE].value+" gems.")
 				.disableIf(player.gems < Crafting.FURNACE_LEVELS[Crafting.FURNACE_LEVEL_SIMPLE].value)
 				 .disableIf(Crafting.furnaceLevel >= Crafting.FURNACE_LEVEL_SIMPLE, "++\n\n<b>You don't need that!</b>");
-		addButtonIfTrue(5, "Min.Sub.ACat", curry(buyCatalyst, useables.MIN_SUB_ACAT), "This item costs 1000 gems.", player.gems >= 1000, "This magical crystal, when placed inside alchemical alembic, slightly increases chances to extract substance. It is not consumed in the process and can be used muliple times.");
-		addButtonIfTrue(6, "Min.Ess.ACat", curry(buyCatalyst, useables.MIN_ESS_ACAT), "This item costs 1000 gems.", player.gems >= 1000, "This magical crystal, when placed inside alchemical alembic, slightly increases chances to extract essence. It is not consumed in the process and can be used muliple times.");
-		addButtonIfTrue(7, "Min.Res.ACat", curry(buyCatalyst, useables.MIN_RES_ACAT), "This item costs 1000 gems.", player.gems >= 1000, "This magical crystal, when placed inside alchemical alembic, slightly increases chances to extract residue. It is not consumed in the process and can be used muliple times.");
-		addButtonIfTrue(8, "Min.Pig.ACat", curry(buyCatalyst, useables.MIN_PIG_ACAT), "This item costs 1000 gems.", player.gems >= 1000, "This magical crystal, when placed inside alchemical alembic, slightly increases chances to extract pigment. It is not consumed in the process and can be used muliple times.");
+		button(5).show("Catalyst Set", buyCatalystSet)
+				 .hint("Buy an Alembic Catalyst Set (key item). It lets your alembic favor substances or residues by x1.5.\n\nCost: "+Crafting.CATALYST_SET_PRICE+" gems.")
+				 .disableIf(player.gems < Crafting.CATALYST_SET_PRICE, "++\n\n<b>Not enough gems!</b>")
+				 .disableIf(SceneLib.crafting.hasCatalystSet(), "++\n\n<b>You already own one!</b>");
 		button(14).show("Back", golemmerchant);
 	}
     private function debitItem1(returnFunc:Function,shopKeep:String,priceRate:int,itype:ItemType,onBuy:String):void{

@@ -29,7 +29,7 @@ public class MutagenPillCrafting extends AbstractPillCraftingContent {
 
 		outputText("\n<b>Skill</b>: " + player.alchemySkillLevel);
 		outputText("\n<b>Result</b>: ");
-		if (debug || crafting.isTfPillKnown(furnaceSubstance, furnaceEssence)) {
+		if (debug || crafting.hasRecipeBook() || crafting.isTfPillKnown(furnaceSubstance, furnaceEssence)) {
 			var tf:PossibleEffect = Transformation.findSETf(furnaceSubstance, furnaceEssence);
 			if (tf) {
 				outputText(tf.alchemyLongName);
@@ -51,6 +51,9 @@ public class MutagenPillCrafting extends AbstractPillCraftingContent {
 				 .disableIf(furnaceEssence == 0, "Select an alchemical essence.")
 		button(1).show("Substance", curry(crafting.selectReagent, AlchemyLib.RT_SUBSTANCE, selectSubstance, craftingMenu, furnaceSubstance));
 		button(2).show("Essence", curry(crafting.selectReagent, AlchemyLib.RT_ESSENCE, selectEssence, craftingMenu, furnaceEssence));
+		button(3).show("Recipe Book", recipeBookMenu)
+				 .hint("Preview which substance + essence pairs make a pill, using the reagents you have.")
+				 .disableIf(!crafting.hasRecipeBook(), "You need the Alchemy Recipe Book. It comes with Tel'Adre Magazine Issue 2.");
 		setAddSSButton(5);
 		setTakeSSButton(6);
 		button(13).show("Cancel", cleanTheFurnace)
@@ -60,6 +63,37 @@ public class MutagenPillCrafting extends AbstractPillCraftingContent {
 				  .icon("Back")
 				  .disableIf(furnaceSubstance > 0 || furnaceEssence != 0 || furnaceStones != 0,
 						  "Empty the furnace first!");
+	}
+	// Recipe Book: every valid pill you could make from your current stock.
+	// Narrowed to the selected essence or substance when one is in the furnace.
+	private function recipeBookMenu():void {
+		clearOutput();
+		outputText("<b>Alchemy Recipe Book</b>\n");
+		var essences:Array   = crafting.listAlchemyReagents(AlchemyLib.RT_ESSENCE).sortOn("2");
+		var substances:Array = crafting.listAlchemyReagents(AlchemyLib.RT_SUBSTANCE).sortOn("2");
+		var essenceIds:Array   = [];
+		var substanceIds:Array = [];
+		var el:Array;
+		if (furnaceEssence) essenceIds.push(furnaceEssence);
+		else for each (el in essences) essenceIds.push(el[3]);
+		if (furnaceSubstance) substanceIds.push(furnaceSubstance);
+		else for each (el in substances) substanceIds.push(el[3]);
+		if (furnaceEssence || furnaceSubstance) outputText("Showing recipes for what is in the furnace.\n");
+		var found:int = 0;
+		for each (var e:int in essenceIds) {
+			var lines:Array = [];
+			for each (var s:int in substanceIds) {
+				var tf:PossibleEffect = Transformation.findSETf(s, e);
+				if (!tf) continue;
+				lines.push("<li>+ " + AlchemyLib.Substances[s].name + " substance: " + tf.alchemyLongName + "</li>");
+			}
+			if (lines.length == 0) continue;
+			found += lines.length;
+			outputText("\n<b>" + AlchemyLib.Essences[e].name + " essence</b><ul>" + lines.join("") + "</ul>");
+		}
+		if (found == 0) outputText("\nNo valid pills can be made from the reagents you have" + (furnaceEssence || furnaceSubstance ? " with this selection" : "") + ".");
+		menu();
+		button(14).show("Back", craftingMenu).icon("Back");
 	}
 	private function selectSubstance(i:int):void {
 		if (furnaceSubstance) crafting.addSubstance(furnaceSubstance);
@@ -104,8 +138,7 @@ public class MutagenPillCrafting extends AbstractPillCraftingContent {
 			doNext(camp.returnToCampUseOneHour);
 		} else {
 			crafting.setTfPillKnown(furnaceSubstance, furnaceEssence);
-			// TODO @aimozg can craft multiple, depending on skill or other factors
-			var npills:int = 1;
+			var npills:int = pillCount();
 			outputText("The whirling cloud slows down, then shrinks into " +
 					numberOfThings(npills, "cherry-sized orb", "cherry-sized orbs") +
 					" at the bottom of the furnace.\n\n");
@@ -115,9 +148,8 @@ public class MutagenPillCrafting extends AbstractPillCraftingContent {
 				furnaceEssence    = 0;
 				furnaceStones     = 0;
 				outputText("<b>You've successfully refined " + (npills > 1 ? npills + " x " : "a ") + pill.longNameBase + "!</b>");
-				// TODO @aimozg support transfering multiple items
 				player.giveAlchemyXP(AlchemyLib.PillPowerTiers[pillPower].xp);
-				inventory.takeItem(pill, craftingMenu);
+				givePills(pill, npills, craftingMenu);
 			} else {
 				outputText("However, " + (npills > 1 ? "they crumble" : "it crumbles") + " into gray dust due to incompatibility. <b>It seems that you can't refine " +
 						AlchemyLib.Essences[furnaceEssence].name +

@@ -382,6 +382,7 @@ private function rathazulWorkOffer():Boolean {
 		outputText("\n\n<b>You now can use "+SceneLib.crafting.alchemyExtraction.alembicName()+" to refine consumable items into alchemical reagents!</b> ");
 		if (Crafting.furnaceLevel == 0) outputText("For a full set of alchemical tools, you need a furnace.")
 		Crafting.alembicLevel = Crafting.ALEMBIC_LEVEL_SIMPLE;
+		SceneLib.crafting.syncAlchemyKeyItems();
 		doNext(playerMenu);
 	}
 

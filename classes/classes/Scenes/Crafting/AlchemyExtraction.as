@@ -20,12 +20,6 @@ public class AlchemyExtraction extends BaseContent {
 	private function get alembicLevel():int {
 		return Crafting.alembicLevel;
 	}
-	private function get alembicCatalyst():AlembicCatalyst {
-		return Crafting.alembicCatalyst;
-	}
-	private function set alembicCatalyst(value:AlembicCatalyst):void {
-		Crafting.alembicCatalyst = value;
-	}
 	
 	
 	public function alembicName():String {
@@ -40,37 +34,62 @@ public class AlchemyExtraction extends BaseContent {
 	public function alembicCapacity():int {
 		return 10;
 	}
-	// Number of reagent rolls per ingredient
-	public function alembicYield():Number {
-		return 2 + 0.1*player.alchemySkillLevel;
+	// Reward multiplier from the alembic tier: simple x1, good x2, ancient x5
+	public function alembicMultiplier():int {
+		return Crafting.tierMultiplier(alembicLevel);
 	}
-	
-	// [failureChance, substanceChance, essenceChance, residueChance, pigmentChance]
+	// Number of substance/residue rolls per ingredient: 2, +1 for every 2 alchemy skill levels
+	public function alembicRolls():int {
+		return 2 + Math.floor(0.5 * player.alchemySkillLevel);
+	}
+	private function get catalystFocus():int {
+		return Crafting.catalystFocus;
+	}
+	// Roll weights: [unused, substance, essence, residue, pigment].
+	// Essences and pigments are guaranteed, so rolls only pick substances and residues.
 	private function calcChances():/*Number*/Array {
-		var result:/*Number*/Array = [100, 0, 0, 0, 0];
-		var successChance:Number   = alembicObject().successChance;
-		successChance += 0.5 * player.alchemySkillLevel;
-		successChance              = boundFloat(0, successChance, 100);
-		result[0]                  = 100 - successChance;
-		var n:int                  = 4;
-		if (alembicItem && !alembicItem.substances) n--;
-		if (alembicItem && !alembicItem.essences) n--;
-		if (alembicItem && !alembicItem.residues) n--;
-		if (alembicItem && !alembicItem.pigments) n--;
-		result[1] = successChance / n;
-		result[2] = successChance / n;
-		result[3] = successChance / n;
-		result[4] = successChance / n;
-		if (alembicCatalyst != null) {
-			result[alembicCatalyst.reagentType] *= alembicCatalyst.chanceFactor;
+		var result:/*Number*/Array = [0, 0, 0, 0, 0];
+		if (!alembicItem) return result;
+		if (alembicItem.substances) result[AlchemyLib.RT_SUBSTANCE] = 1;
+		if (alembicItem.residues) result[AlchemyLib.RT_RESIDUE] = 1;
+		if (SceneLib.crafting.hasCatalystSet() && result[catalystFocus] > 0) {
+			result[catalystFocus] *= 1.5;
 		}
-		if (alembicItem) {
-			if (!alembicItem.substances) result[AlchemyLib.RT_SUBSTANCE] = 0;
-			if (!alembicItem.essences) result[AlchemyLib.RT_ESSENCE] = 0;
-			if (!alembicItem.residues) result[AlchemyLib.RT_RESIDUE] = 0;
-			if (!alembicItem.pigments) result[AlchemyLib.RT_PIGMENT] = 0;
-		}
+		if (result[AlchemyLib.RT_SUBSTANCE] + result[AlchemyLib.RT_RESIDUE] <= 0) return result;
 		return normalizeArray(result, 100);
+	}
+	private function hasRolls():Boolean {
+		return Boolean(alembicItem && (alembicItem.substances || alembicItem.residues));
+	}
+	// One of each essence and pigment the ingredient can produce (duplicates removed)
+	private function guaranteedReagents():/*AlchemyReagent*/Array {
+		var result:Array = [];
+		if (!alembicItem) return result;
+		for each (var ar:AlchemyReagent in concat(alembicItem.getRefineReagents(AlchemyLib.RT_ESSENCE), alembicItem.getRefineReagents(AlchemyLib.RT_PIGMENT))) {
+			if (result.indexOf(ar) < 0) result.push(ar);
+		}
+		return result;
+	}
+	private function focusName():String {
+		switch (catalystFocus) {
+			case AlchemyLib.RT_SUBSTANCE: return "substances";
+			case AlchemyLib.RT_RESIDUE: return "residues";
+		}
+		return "none";
+	}
+	private function cycleFocus():void {
+		switch (catalystFocus) {
+			case AlchemyLib.RT_NOTHING: Crafting.catalystFocus = AlchemyLib.RT_SUBSTANCE; break;
+			case AlchemyLib.RT_SUBSTANCE: Crafting.catalystFocus = AlchemyLib.RT_RESIDUE; break;
+			default: Crafting.catalystFocus = AlchemyLib.RT_NOTHING;
+		}
+		extractionMenu();
+	}
+	private function reagentLabel(ar:AlchemyReagent):String {
+		if (debug || SceneLib.crafting.hasRecipeBook() || SceneLib.crafting.isReagentKnown(alembicItem.id, ar.type, ar.key())) {
+			return ar.name();
+		}
+		return "???";
 	}
 	
 	private var inventoryPage:int = 0;
@@ -87,52 +106,57 @@ public class AlchemyExtraction extends BaseContent {
 	}
 	public function extractionMenu():void {
 		clearOutput();
+		SceneLib.crafting.syncAlchemyKeyItems();
+		var book:Boolean = SceneLib.crafting.hasRecipeBook();
+		var mult:int = alembicMultiplier();
 		if (alembicItemCount > 0) {
-			outputText("You have " + alembicItemCount + " x " + alembicItem.longNameBase);
-			if (alembicCatalyst) {
-				outputText(" and " + alembicCatalyst.longName);
-			}
-			outputText(" in your " + alembicName() + ". ");
-		} else if (alembicCatalyst) {
-			outputText("Your " + alembicName() + " is empowered by " + alembicCatalyst.longName + ", but doesn't contain any processable material. ")
+			outputText("You have " + alembicItemCount + " x " + alembicItem.longNameBase + " in your " + alembicName() + ". ");
 		} else {
 			outputText("Your " + alembicName() + " is empty. ")
 		}
 		outputText("\n\n");
 		
 		var chances:/*Number*/Array = calcChances();
-		outputText("<b>Tool quality</b>: " + alembicName());
-		outputText("\n<b>Catalyst</b>: " + (alembicCatalyst ? alembicCatalyst.longName : "<i>none</i>"));
+		outputText("<b>Tool quality</b>: " + alembicName() + " (rewards x" + mult + ")");
+		outputText("\n<b>Catalyst set</b>: " + (SceneLib.crafting.hasCatalystSet() ? "focus on " + focusName() : "<i>none</i>"));
 		outputText("\n<b>Ingredient</b>: " + (alembicItem ? alembicItemCount + " x " + alembicItem.longNameBase : "<i>none</i>"));
 		outputText("\n<b>Skill</b>: " + player.alchemySkillLevel);
-		outputText("\n<b>Refinement chances</b>:");
-		outputText("<ul>");
-		if (chances[0] > 0) outputText("<li>Failure: " + floor(chances[0]) + "%</li>");
-		if (chances[1] > 0) outputText("<li>Substance: " + floor(chances[1]) + "%</li>");
-		if (chances[2] > 0) outputText("<li>Essence: " + floor(chances[2]) + "%</li>");
-		if (chances[3] > 0) outputText("<li>Residue: " + floor(chances[3]) + "%</li>");
-		if (chances[4] > 0) outputText("<li>Pigment: " + floor(chances[4]) + "%</li>");
-		outputText("</ul>");
-		var y:Number = alembicYield();
-		outputText("<b>Yield</b>: ");
-		outputText("x"+Math.floor(y));
-		if (y != Math.floor(y)) outputText(" ("+Math.round((y-Math.floor(y))*100)+"% for x"+(Math.floor(y)+1)+")");
+		outputText("\n<b>Substance/residue rolls</b>: " + alembicRolls() + " per ingredient");
 		if (alembicItem) {
-			outputText("\n<b>Output:</b><ul>");
-			for each (var ar:AlchemyReagent in alembicItem.getAllRefineReagents()) {
-				outputText("<li>");
-				if (debug || SceneLib.crafting.isReagentKnown(alembicItem.id, ar.type, ar.key())) {
-					outputText(ar.name());
-				} else {
-					outputText("???")
-				}
-				outputText("</li>")
+			var n:int = alembicItemCount * mult;
+			var ar:AlchemyReagent;
+			outputText("\n<b>Guaranteed output</b>:<ul>");
+			var any:Boolean = false;
+			for each (ar in guaranteedReagents()) {
+				outputText("<li>" + n + " x " + reagentLabel(ar) + "</li>");
+				any = true;
 			}
-			outputText("</ul>")
+			if (!any) outputText("<li><i>none</i></li>");
+			outputText("</ul>");
+			if (hasRolls()) {
+				var rolls:int = alembicRolls() * alembicItemCount;
+				outputText("<b>Rolled output</b>: " + (rolls * mult) + " reagents in total");
+				outputText("<ul>");
+				if (chances[AlchemyLib.RT_SUBSTANCE] > 0) outputText("<li>Substance: " + floor(chances[AlchemyLib.RT_SUBSTANCE]) + "% per roll</li>");
+				if (chances[AlchemyLib.RT_RESIDUE] > 0) outputText("<li>Residue: " + floor(chances[AlchemyLib.RT_RESIDUE]) + "% per roll</li>");
+				outputText("</ul>");
+				if (book) {
+					outputText("<b>Recipe Book - possible rolled results</b>:<ul>");
+					printRollTable(alembicItem.residues, AlchemyLib.RT_RESIDUE, chances[AlchemyLib.RT_RESIDUE]);
+					printRollTable(alembicItem.substances, AlchemyLib.RT_SUBSTANCE, chances[AlchemyLib.RT_SUBSTANCE]);
+					outputText("</ul>");
+				} else {
+					outputText("<b>Possible rolled results</b>:<ul>");
+					for each (ar in concat(alembicItem.getRefineReagents(AlchemyLib.RT_RESIDUE), alembicItem.getRefineReagents(AlchemyLib.RT_SUBSTANCE))) {
+						outputText("<li>" + reagentLabel(ar) + "</li>");
+					}
+					outputText("</ul>");
+				}
+			}
 		}
 		outputText("\n\n");
 		
-		// [Extract!] [        ] [TakeItem] [Take Cat] [        ]
+		// [Extract!] [Catalyst] [TakeItem] [        ] [        ]
 		// [ item1  ] [ item2  ] [ item3  ] [ item4  ] [ item5  ]
 		// [ < prev ] [Inv/Pear] [ next > ] [        ] [ Back   ]
 		menu();
@@ -141,12 +165,12 @@ public class AlchemyExtraction extends BaseContent {
 				 .hint("Perform the extraction. " +
 						 "The ingredient" + (alembicItemCount > 1 ? "s" : "") + " will be destroyed.")
 				 .disableIf(alembicItem == null, "You need to put an ingredient into the alembic!");
+		button(1).show("Catalyst", cycleFocus)
+				 .hint("Change which rolled reagent your Alembic Catalyst Set favors (x1.5 chance).\n\nCurrent focus: " + focusName() + ".")
+				 .disableIf(!SceneLib.crafting.hasCatalystSet(), "You need an Alembic Catalyst Set. Buy one at the He'Xin'Dao alchemy stall.");
 		button(2).show("Take Ingred.", takeIngredient)
 				 .hint("Put " + (alembicItem ? alembicItem.longName : "the ingredient") + " back into inventory.\n\nHold Shift to take all.")
 				 .disableIf(alembicItem == null);
-		button(3).show("Take Catalyst", takeCatalyst)
-				 .hint("Put " + (alembicCatalyst ? alembicCatalyst.longName : "the alembic catalyst") + " back into inventory.")
-				 .disableIf(alembicCatalyst == null);
 		
 		var storage:/*ItemSlotClass*/Array;
 		if (usePearl) {
@@ -163,9 +187,7 @@ public class AlchemyExtraction extends BaseContent {
 			var btn:CoCButton        = button(5 + i)
 					.showForItemSlot(slot, curry(putItem, slot));
 			if (slot.itype is AlembicCatalyst) {
-				if (alembicCatalyst != null) {
-					btn.disable("Only one catalyst is allowed!")
-				}
+				btn.hint("Add this old catalyst to your Alembic Catalyst Set.");
 			} else if (isIngredient) {
 				if (alembicItem != null && alembicItem != slot.itype) {
 					btn.disable("You cannot mix ingredients!");
@@ -173,7 +195,7 @@ public class AlchemyExtraction extends BaseContent {
 					btn.disable("You cannot refine more ingredients at once!");
 				}
 			} else {
-				btn.disable("This item cannot be refined and is not a catalyst.");
+				btn.disable("This item cannot be refined.");
 			}
 		}
 		button(10).show("Prev", curry(extractionMenuPage, inventoryPage - 1, usePearl))
@@ -191,64 +213,70 @@ public class AlchemyExtraction extends BaseContent {
 				  .icon("Back")
 				  .disableIf(alembicItem != null, "Empty the alembic first!")
 	}
+	// Recipe Book: chance per roll of each reagent in a drop table
+	private function printRollTable(table:Array, type:int, typeChance:Number):void {
+		if (!table || typeChance <= 0) return;
+		var sum:Number = 0;
+		var pair:Array;
+		for each (pair in table) sum += pair[0];
+		if (sum <= 0) return;
+		for each (pair in table) {
+			var ar:AlchemyReagent = AlchemyReagent.getReagent(type, pair[1]);
+			var pct:Number = typeChance * pair[0] / sum;
+			outputText("<li>" + ar.name() + ": " + (pct >= 1 ? Math.round(pct) : Math.round(pct * 10) / 10) + "% per roll</li>");
+		}
+	}
+	private function addResult(results:Dictionary, ac:AlchemyReagent, amount:int):void {
+		if (ac in results) results[ac] += amount;
+		else results[ac] = amount;
+	}
 	private function doExtract():void {
 		clearOutput();
 		outputText("You dissolve the " + alembicItem.longNameBase + " in the mixture and start the fire. You calmly watch the fumes raise and condense...\n\n");
 		
 		var chances:/*Number*/Array = calcChances();
+		var mult:int = alembicMultiplier();
 		// AlchemicReagent -> quantity
-		var results:Dictionary      = new Dictionary();
-		var failures:int            = 0;
-		var successes:int           = 0;
+		var results:Dictionary = new Dictionary();
+		var extracted:int      = 0;
 		var ac:AlchemyReagent;
+		var i:int;
 		
-		for (var i:int = 0; i < randomIncrement(alembicYield() * alembicItemCount); i++) {
-			ac = alembicItem.refine(chances);
-			if (ac) {
-				successes++;
-				SceneLib.crafting.setReagentKnown(alembicItem.id, ac.type, ac.key());
-				if (ac in results) results[ac]++;
-				else results[ac] = 1;
-			} else {
-				failures++;
+		// Guaranteed: one of every essence and every pigment per ingredient
+		for each (ac in guaranteedReagents()) {
+			addResult(results, ac, alembicItemCount);
+			extracted += alembicItemCount;
+		}
+		// Rolls: substances and residues
+		if (hasRolls()) {
+			var rolls:int = alembicRolls() * alembicItemCount;
+			for (i = 0; i < rolls; i++) {
+				ac = alembicItem.refine(chances);
+				if (!ac) continue;
+				addResult(results, ac, 1);
+				extracted++;
 			}
 		}
-		Crafting.gooProduced += failures;
-		if (successes == 0) {
-			outputText("Unfortunately, the refining process resulted in a <b>complete failure</b>!\n");
-			outputText("You've 'refined' " +
-					(alembicItemCount > 1
-							? alembicItemCount + " x " + alembicItem.longNameBase
-							: alembicItem.longName) +
-					" into " + numberOfThings(failures, "blob", "blobs") + " of stinky goo...");
+		
+		if (extracted == 0) {
+			outputText("Strangely, nothing useful condenses from the " + alembicItem.longNameBase + ".");
 		} else {
-			player.giveAlchemyXP(successes); // 1 alchemy XP per extracted reagent
-			if (failures == 0) {
-				outputText("The refining process was a <b>complete success</b>!\n");
-			}
+			player.giveAlchemyXP(extracted); // 1 alchemy XP per extracted reagent, before the tier multiplier
+			outputText("The refining process was a <b>complete success</b>!\n");
 			outputText("You've refined " + alembicItemCount + " x " + alembicItem.longNameBase + " into");
+			if (mult > 1) outputText(" (x" + mult + " from your " + alembicName() + ")");
 			var list:Array = objectEntries(results);
-			if (list.length == 1) {
-				ac = list[0][0];
-				outputText(" " + numberOfThings(list[0][1], ac.name()))
-				var n:int = SceneLib.crafting.addAlchemyReagent(ac, list[0][1]);
+			outputText(":<ul>");
+			for (i = 0; i < list.length; i++) {
+				ac = list[i][0];
+				var qty:int = list[i][1] * mult;
+				SceneLib.crafting.setReagentKnown(alembicItem.id, ac.type, ac.key());
+				outputText("<li>" + numberOfThings(qty, ac.name()));
+				var n:int = SceneLib.crafting.addAlchemyReagent(ac, qty);
 				if (n >= SceneLib.crafting.maxReagentCount()) outputText(" (MAX)");
-			} else {
-				outputText(":<ul>");
-				for (i = 0; i < list.length; i++) {
-					ac = list[i][0];
-					outputText("<li>" + numberOfThings(list[i][1], ac.name()))
-					n = SceneLib.crafting.addAlchemyReagent(ac, list[i][1]);
-					if (n >= SceneLib.crafting.maxReagentCount()) outputText(" (MAX)");
-					outputText("</li>");
-				}
-				outputText("</ul>");
+				outputText("</li>");
 			}
-			if (failures > 0) {
-				if (list.length == 1) outputText(" "); else outputText("...");
-				outputText("and " + numberOfThings(failures, "blob", "blobs") + " of stinky goo");
-			}
-			if (list.length == 1) outputText(".");
+			outputText("</ul>");
 		}
 		
 		// TODO @aimozg passage of time?
@@ -258,8 +286,12 @@ public class AlchemyExtraction extends BaseContent {
 	}
 	private function putItem(slot:ItemSlotClass):void {
 		if (slot.itype is AlembicCatalyst) {
-			alembicCatalyst = slot.itype as AlembicCatalyst;
 			slot.removeOneItem();
+			SceneLib.crafting.giveCatalystSet();
+			clearOutput();
+			outputText("You add the crystal to your <b>Alembic Catalyst Set</b>. (Key item)");
+			doNext(extractionMenu);
+			return;
 		} else if (slot.itype is Consumable) {
 			alembicItem = slot.itype as Consumable;
 			var n:int   = shiftKeyDown ? Math.min(slot.quantity, alembicCapacity() - alembicItemCount) : 1;
@@ -281,15 +313,6 @@ public class AlchemyExtraction extends BaseContent {
 		}
 		if (alembicItemCount == 0) alembicItem = null;
 		if (menuFn != null) menuFn();
-	}
-	private function takeCatalyst():void {
-		if (inventory.tryAddItemToPlayer(alembicCatalyst) == 0) {
-			inventory.takeItem(alembicCatalyst, extractionMenu);
-			alembicCatalyst = null;
-		} else {
-			alembicCatalyst = null;
-			extractionMenu();
-		}
 	}
 	
 }

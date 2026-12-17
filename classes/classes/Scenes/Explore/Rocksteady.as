@@ -134,6 +134,8 @@ public class Rocksteady extends BaseContent {
 				doNext(bookMenu);
 				player.gems -= 100;
 				player.createKeyItem("Tel'Adre Magazine Issue 2", 0, 0, 0, 0);
+				if (player.hasKeyItem("Alchemy Recipe Book") < 0) player.createKeyItem("Alchemy Recipe Book", 0, 0, 0, 0);
+				outputText("\n\nTucked inside the back cover is a thin booklet of tables and diagrams. <b>You got the Alchemy Recipe Book! (Key item)</b> It previews the results of your alchemy before you start.");
 			}
 		}
 		

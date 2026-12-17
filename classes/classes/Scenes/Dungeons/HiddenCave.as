@@ -11,6 +11,7 @@ import classes.GlobalFlags.kFLAGS;
 import classes.PerkLib;
 import classes.Scenes.Dungeons.HiddenCave.*;
 import classes.Scenes.Crafting;
+import classes.Scenes.SceneLib;
 import classes.StatusEffects;
 import classes.Scenes.NPCs.Ted;
 
@@ -577,12 +578,14 @@ public class HiddenCave extends DungeonAbstractContent
 			flags[kFLAGS.HIDDEN_CAVE_TAKEN_ITEMS_1] = 4;
 			outputText("\n\nInside box you find good looking alembic. Probably even better then the one you currently have. Shame to not 'borrow' it, right?");
 			Crafting.alembicLevel = Crafting.ALEMBIC_LEVEL_GOOD;
+			SceneLib.crafting.syncAlchemyKeyItems();
 			doNext(roomLStorageW);
 		}
 		private function takeFurnaceGood():void {
 			flags[kFLAGS.HIDDEN_CAVE_TAKEN_ITEMS_1] = 5;
 			outputText("\n\nInside box you find solid looking furnance. Probably even better then the one you currently have. Shame to leave it here gathering dust, right?");
 			Crafting.furnaceLevel = Crafting.FURNACE_LEVEL_GOOD;
+			SceneLib.crafting.syncAlchemyKeyItems();
 			doNext(roomLStorageW);
 		}
 		private function readTheDiary():void {

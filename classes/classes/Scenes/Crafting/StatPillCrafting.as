@@ -64,7 +64,15 @@ public class StatPillCrafting extends AbstractPillCraftingContent {
 		}
 		
 		printRefinementChances();
-		
+		if (crafting.hasRecipeBook()) {
+			outputText("\n<b>Recipe Book - stat pill recipes</b>:<ul>");
+			for (i = 0; i < PillRecipes.length; i++) {
+				outputText("<li>" + PillRecipes[i][0].longNameBase + " + " + PillRecipes[i][1].longNameBase +
+						" + " + AlchemyLib.Residues[PillRecipes[i][2]].name + " residue: " +
+						AlchemyLib.Residues[PillRecipes[i][2]].name + " enhancer pill</li>");
+			}
+			outputText("</ul>");
+		}
 		// [ Refine!] [ Residue] [        ] [ Add SS ] [ Take SS]
 		// [ Item1  ] [ Item2  ] [ Item3  ] [ Item4  ] [ Item5  ]
 		// [ < Prev ] [InvPearl] [ Next > ] [ Clean  ] [ Back   ]
@@ -151,15 +159,13 @@ public class StatPillCrafting extends AbstractPillCraftingContent {
 			player.giveAlchemyXP(AlchemyLib.PillPowerTiers[0].xp);
 			doNext(camp.returnToCampUseOneHour);
 		} else {
-			// TODO @aimozg can craft multiple, depending on skill or other factors
-			var npills:int = 1;
+			var npills:int = pillCount();
 			outputText("The whirling cloud slows down, then shrinks into " +
 					numberOfThings(npills, "cherry-sized orb", "cherry-sized orbs") +
 					" at the bottom of the furnace.\n\n");
 			outputText("<b>You've successfully refined " + (npills > 1 ? npills + " x " : "a ") + pill.longNameBase + "!</b>");
-			// TODO @aimozg support transfering multiple items
 			player.giveAlchemyXP(AlchemyLib.PillPowerTiers[pillPower].xp);
-			inventory.takeItem(pill, craftingMenu);
+			givePills(pill, npills, craftingMenu);
 		}
 	}
 	private function putItem(slot:ItemSlotClass):void {

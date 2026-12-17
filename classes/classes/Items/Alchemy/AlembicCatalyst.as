@@ -60,7 +60,7 @@ public class AlembicCatalyst extends Useable {
 				break;
 		}
 		shortName +="ACat";
-		var description:String = "This magical crystal, when placed inside an alchemical alembic, " + powerName + " chances to extract " + compName + ". It is not consumed in the process and can be used mmultiple times."
+		var description:String = "This magical crystal belongs to an alchemist's catalyst set. Use it to add it to your Alembic Catalyst Set (key item), which lets your alembic favor substances or residues."
 		super(id, shortName, longName, value, description);
 		this.chanceFactor = chanceFactor;
 		this.reagentType = reagentType;
@@ -68,11 +68,15 @@ public class AlembicCatalyst extends Useable {
 	}
 	
 	override public function useItem():Boolean {
-		outputText(description);
-		outputText("You examine the magical crystal.");
+		// Old catalysts are merged into the Alembic Catalyst Set key item
+		outputText("You examine the magical crystal, then slot it into the matching gap of your alchemy kit.");
 		outputText("\n\n");
-		outputText("<i>This item is used in 'Crafting - Extract' menu.</i>");
-		SceneLib.inventory.returnItemToInventory(this);
+		if (SceneLib.crafting.hasCatalystSet()) {
+			outputText("<b>You already own the Alembic Catalyst Set, so this crystal just joins the spares.</b>");
+		} else {
+			SceneLib.crafting.giveCatalystSet();
+			outputText("<b>You now have the Alembic Catalyst Set! (Key item)</b> Use the Catalyst button in the 'Crafting - Extract' menu to choose what it favors.");
+		}
 		return false;
 	}
 }
