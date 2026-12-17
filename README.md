@@ -1,5 +1,5 @@
-The Streamline Fork
-===================
+CoC Xianxia Streamline
+======================
 
 NOTE: CONTAINS MATURE CONTENT. ADULTS ONLY
 
