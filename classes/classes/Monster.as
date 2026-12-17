@@ -1051,32 +1051,13 @@ import flash.utils.getQualifiedClassName;
 			if (this.level >= 300 && this.level < 325) temp *= 13;
 			if (this.level >= 325 && this.level < 350) temp *= 14;
 			if (this.level >= 350) temp *= 15;
-			if (hasPerk(PerkLib.EnemyForBeginnersType)) {
-				if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 1) temp *= 1.5;
-				if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 2) temp *= 2;
-				if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 3) temp *= 3;
-				if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 4) temp *= 5;
-				if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 5) temp *= 7;
-				if (flags[kFLAGS.SECONDARY_STATS_SCALING] >= 6) temp *= 10;
-			}
-			else {
-				if (hasPerk(PerkLib.EnemyBossType)) {
-					if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 1) temp *= 10;
-					if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 2) temp *= 30;
-					if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 3) temp *= 100;
-					if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 4) temp *= 500;
-					if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 5) temp *= 3000;
-					if (flags[kFLAGS.SECONDARY_STATS_SCALING] >= 6) temp *= 21000;
-				}
-				else {
-					if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 1) temp *= 5;
-					if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 2) temp *= 10;
-					if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 3) temp *= 25;
-					if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 4) temp *= 100;
-					if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 5) temp *= 500;
-					if (flags[kFLAGS.SECONDARY_STATS_SCALING] >= 6) temp *= 3000;
-				}
-			}
+			//Secondary Stats difficulty: linear steps (beginner +0.25, regular +0.5, boss +1 per setting)
+			var secondaryStatsTier:Number = flags[kFLAGS.SECONDARY_STATS_SCALING];
+			if (secondaryStatsTier < 0) secondaryStatsTier = 0;
+			if (secondaryStatsTier > 6) secondaryStatsTier = 6;
+			if (hasPerk(PerkLib.EnemyForBeginnersType)) temp *= (1 + 0.25 * secondaryStatsTier);
+			else if (hasPerk(PerkLib.EnemyBossType)) temp *= (1 + secondaryStatsTier);
+			else temp *= (1 + 0.5 * secondaryStatsTier);
 			if (flags[kFLAGS.EASY_MODE_ENABLE_FLAG] == 1) temp = 1;
 			return temp;
 		}

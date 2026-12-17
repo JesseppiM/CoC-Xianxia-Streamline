@@ -2059,12 +2059,12 @@ import classes.Scenes.Combat.CombatAbility;
 			if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 0) outputText("Disabled");
 			else {
 				outputText("Enabled (Opponent(s) would have ");
-				if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 1) outputText("10x (bosses) and 5x (rest)");
-				else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 2) outputText("30x (bosses) and 10x (rest)");
-				else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 3) outputText("100x (bosses) and 25x (rest)");
-				else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 4) outputText("500x (bosses) and 100x (rest)");
-				else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 5) outputText("1500x (bosses) and 500x (rest)");
-				else if (flags[kFLAGS.SECONDARY_STATS_SCALING] >= 6) outputText("21000x (bosses) and 3000x (rest)");
+				if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 1) outputText("2x (bosses) and 1.5x (rest)");
+				else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 2) outputText("3x (bosses) and 2x (rest)");
+				else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 3) outputText("4x (bosses) and 2.5x (rest)");
+				else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 4) outputText("5x (bosses) and 3x (rest)");
+				else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 5) outputText("6x (bosses) and 3.5x (rest)");
+				else if (flags[kFLAGS.SECONDARY_STATS_SCALING] >= 6) outputText("7x (bosses) and 4x (rest)");
 				outputText(" more HP/Lust/Wrath/Fatigue/Mana/Soulforce)");
 			}
 			outputText("\n<b>Elite/Champion/Boss Enemies Modifier:</b> ");

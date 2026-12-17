@@ -147,22 +147,22 @@ public class GameSettings extends BaseContent {
 				outputText("Secondary Stats Modifier: No opponent secondary stats modifiers.");
 			}
 			else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 1) {
-				outputText("Secondary Stats Modifier: Opponent has 10x (bosses) and 5x (rest) more HP/Lust/Wrath/Fatigue/Mana/Soulforce.");
+				outputText("Secondary Stats Modifier: Opponent has 2x (bosses) and 1.5x (rest) more HP/Lust/Wrath/Fatigue/Mana/Soulforce.");
 			}
 			else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 2) {
-				outputText("Secondary Stats Modifier: Opponent has 30x (bosses) and 10x (rest) more HP/Lust/Wrath/Fatigue/Mana/Soulforce.");
+				outputText("Secondary Stats Modifier: Opponent has 3x (bosses) and 2x (rest) more HP/Lust/Wrath/Fatigue/Mana/Soulforce.");
 			}
 			else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 3) {
-				outputText("Secondary Stats Modifier: Opponent has 100x (bosses) and 25x (rest) more HP/Lust/Wrath/Fatigue/Mana/Soulforce.");
+				outputText("Secondary Stats Modifier: Opponent has 4x (bosses) and 2.5x (rest) more HP/Lust/Wrath/Fatigue/Mana/Soulforce.");
 			}
 			else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 4) {
-				outputText("Secondary Stats Modifier: Opponent has 500x (bosses) and 100x (rest) more HP/Lust/Wrath/Fatigue/Mana/Soulforce.");
+				outputText("Secondary Stats Modifier: Opponent has 5x (bosses) and 3x (rest) more HP/Lust/Wrath/Fatigue/Mana/Soulforce.");
 			}
 			else if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 5) {
-				outputText("Secondary Stats Modifier: Opponent has 1500x (bosses) and 500x (rest) more HP/Lust/Wrath/Fatigue/Mana/Soulforce.");
+				outputText("Secondary Stats Modifier: Opponent has 6x (bosses) and 3.5x (rest) more HP/Lust/Wrath/Fatigue/Mana/Soulforce.");
 			}
 			else if (flags[kFLAGS.SECONDARY_STATS_SCALING] >= 6) {
-				outputText("Secondary Stats Modifier: Opponent has 21000x (bosses) and 3000x (rest) more HP/Lust/Wrath/Fatigue/Mana/Soulforce.");
+				outputText("Secondary Stats Modifier: Opponent has 7x (bosses) and 4x (rest) more HP/Lust/Wrath/Fatigue/Mana/Soulforce.");
 			}
 			outputText("\n\n");
 			if (flags[kFLAGS.BOSS_CHAMPION_ELITE_SCALING] == 0) {
@@ -551,27 +551,27 @@ public class GameSettings extends BaseContent {
 		clearOutput();
 		outputText("You can choose a difficulty to set how hard battles will be.\n");
 		if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 0) outputText("\n No stat changes.");
-		if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 1) outputText("\n 10x (bosses) and 5x (rest) multi for secondary stats for monsters. (+1 diff modifier)");
-		if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 2) outputText("\n 30x (bosses) and 10x (rest) multi for secondary stats for monsters. (+1 diff modifier)");
-		if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 3) outputText("\n 100x (bosses) and 25x (rest) multi for secondary stats for monsters. (+1 diff modifier)");
-		if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 4) outputText("\n 500x (bosses) and 100x (rest) multi for secondary stats for monsters. (+1 diff modifier)");
-		if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 5) outputText("\n 1500x (bosses) and 500x (rest) multi for secondary stats for monsters. (+1 diff modifier)");
-		if (flags[kFLAGS.SECONDARY_STATS_SCALING] >= 6) outputText("\n 21000x (bosses) and 3000x (rest) multi for secondary stats for monsters. (+1 diff modifier)");
+		if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 1) outputText("\n 2x (bosses) and 1.5x (rest) multi for secondary stats for monsters. (+1 diff modifier)");
+		if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 2) outputText("\n 3x (bosses) and 2x (rest) multi for secondary stats for monsters. (+1 diff modifier)");
+		if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 3) outputText("\n 4x (bosses) and 2.5x (rest) multi for secondary stats for monsters. (+1 diff modifier)");
+		if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 4) outputText("\n 5x (bosses) and 3x (rest) multi for secondary stats for monsters. (+1 diff modifier)");
+		if (flags[kFLAGS.SECONDARY_STATS_SCALING] == 5) outputText("\n 6x (bosses) and 3.5x (rest) multi for secondary stats for monsters. (+1 diff modifier)");
+		if (flags[kFLAGS.SECONDARY_STATS_SCALING] >= 6) outputText("\n 7x (bosses) and 4x (rest) multi for secondary stats for monsters. (+1 diff modifier)");
 		menu();
 		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 0) addButton(0, "1x", chooseDifficulty2, 0);
 		else addButtonDisabled(0, "1x", "Currently choosen option.");
-		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 1) addButton(1, "5x", chooseDifficulty2, 1);
-		else addButtonDisabled(1, "5x", "Currently choosen option.");
-		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 2) addButton(2, "10x", chooseDifficulty2, 2);
-		else addButtonDisabled(2, "10x", "Currently choosen option.");
-		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 3) addButton(3, "25x", chooseDifficulty2, 3);
-		else addButtonDisabled(3, "25x", "Currently choosen option.");
-		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 4) addButton(4, "100x", chooseDifficulty2, 4);
-		else addButtonDisabled(4, "100x", "Currently choosen option.");
-		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 5) addButton(5, "500x", chooseDifficulty2, 5);
-		else addButtonDisabled(5, "500x", "Currently choosen option.");
-		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 6) addButton(5, "3000x", chooseDifficulty2, 6);
-		else addButtonDisabled(6, "3000x", "Currently choosen option.");
+		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 1) addButton(1, "1.5x", chooseDifficulty2, 1);
+		else addButtonDisabled(1, "1.5x", "Currently choosen option.");
+		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 2) addButton(2, "2x", chooseDifficulty2, 2);
+		else addButtonDisabled(2, "2x", "Currently choosen option.");
+		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 3) addButton(3, "2.5x", chooseDifficulty2, 3);
+		else addButtonDisabled(3, "2.5x", "Currently choosen option.");
+		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 4) addButton(4, "3x", chooseDifficulty2, 4);
+		else addButtonDisabled(4, "3x", "Currently choosen option.");
+		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 5) addButton(5, "3.5x", chooseDifficulty2, 5);
+		else addButtonDisabled(5, "3.5x", "Currently choosen option.");
+		if (flags[kFLAGS.SECONDARY_STATS_SCALING] != 6) addButton(6, "4x", chooseDifficulty2, 6);
+		else addButtonDisabled(6, "4x", "Currently choosen option.");
 		addButton(14, "Back", settingsScreenGameSettings);
 	}
 	public function chooseDifficulty2(difficulty:int = 0):void {
