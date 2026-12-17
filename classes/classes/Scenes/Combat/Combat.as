@@ -19610,11 +19610,13 @@ public function castPsychicBolt():void {
 	if (damage < 10) damage = 10;
 	//soulskill mod effect
 	//damage *= combat.soulskillMagicalMod();
+	//spell power
+	damage *= spellMod();
 	//other bonuses
 	if (player.hasPerk(PerkLib.AbsorbNutrient) && player.perkv1(PerkLib.AbsorbNutrient) > 6) damage *= 1.5;
 	if (player.hasPerk(PerkLib.AbsorbNutrient) && player.perkv4(PerkLib.AbsorbNutrient) > 0) damage *= 1.2;
 	if (player.hasPerk(PerkLib.FungalNobility) && player.perkv1(PerkLib.FungalNobility) > 0) damage *= (1 + (0.01 * player.perkv1(PerkLib.FungalNobility)));
-	/*//weapon bonus
+	//weapon bonus (same staff/wand curve as Magic Bolt)
 	if (player.hasPerk(PerkLib.StaffChanneling) && (player.weapon.isStaffType() || player.weaponOff.isStaffType() || player.weapon.isWandType() || player.weaponOff.isWandType())) {
 		var weaponAtk:Number = player.weaponAttack;
 		if (player.weapon.isWandType() || player.weaponOff.isWandType()) weaponAtk = Math.round(weaponAtk * 0.75);
@@ -19624,7 +19626,7 @@ public function castPsychicBolt():void {
 		else if (weaponAtk >= 151 && weaponAtk < 201) damage *= (6.25 + ((weaponAtk - 150) * 0.025));
 		else damage *= (7.5 + ((weaponAtk - 200) * 0.02));
 	}
-	if (player.hasPerk(PerkLib.ElementalBolt)) damage *= 1.25;
+	/*if (player.hasPerk(PerkLib.ElementalBolt)) damage *= 1.25;
 	if (player.armorName == "FrancescaCloak") damage *= 2;*/
 	damage = Math.round(damage * psychicDamageBoostedByDao());
 	//Determine if critical hit!
